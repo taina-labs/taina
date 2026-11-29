@@ -48,7 +48,7 @@ config :phoenix, :json_library, JSON
 config :taina, Oban,
   engine: Oban.Engines.Lite,
   repo: Taina.Repo,
-  queues: [default: 1, uploads_small: 2, uploads_large: 1, renditions: 1],
+  queues: [default: 1, uploads_small: 2, uploads_large: 1, renditions: 1, backups: 1],
   lifeline: [rescue_after: {1, :hour}],
   pruner: [max_age: {7, :day}],
   plugins: [

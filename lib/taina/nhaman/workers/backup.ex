@@ -1,18 +1,18 @@
 defmodule Taina.Nhaman.Workers.Backup do
   @moduledoc """
-  Backup agendado da instância (RFC 002, Fase 4). Roda pelo cron do Oban (ver
-  `config :taina, Oban`) e delega a `Taina.Nhaman.Backup.run/1`.
+  Scheduled backup for this instance. Oban runs it from its cron configuration
+  and delegates to `Taina.Nhaman.Backup.run/1`.
 
-  É **no-op enquanto o backup está desabilitado** (`config :taina, :backup,
-  enabled: false`, o default) — a tarefa diária simplesmente retorna `:ok`. O
-  admin/instalador liga via `BACKUP_ENABLED=true` + `BACKUP_DIR=…`.
+  It is a no-op while backups are disabled. Configure `backup_enabled` and
+  `backup_dir` in `taina.conf`.
 
-  Uma falha vira `{:error, _}` para o Oban reagendar (até `max_attempts`); o
-  destino de backup intermitente (USB desconectado) se recupera sozinho na
-  próxima tentativa.
+  Failures return `{:error, _}` so Oban can retry up to `max_attempts`.
   """
 
-  use Oban.Worker, queue: :default, max_attempts: 3
+  use Oban.Worker,
+    queue: :backups,
+    max_attempts: 3,
+    unique: [period: :infinity, states: [:available, :scheduled, :executing, :retryable]]
 
   alias Taina.Maraca
   alias Taina.Nhaman.Backup

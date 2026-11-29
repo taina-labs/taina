@@ -2,8 +2,6 @@ defmodule Taina.Nhaman.BackupTest do
   # These tests change application-wide config and create temporary filesystem state.
   use ExUnit.Case, async: false
 
-  import Bitwise
-
   alias Taina.Nhaman.Backup
   alias Taina.Nhaman.Workers.Backup, as: BackupWorker
 
@@ -24,12 +22,17 @@ defmodule Taina.Nhaman.BackupTest do
 
       dump = Path.join(temporary_directory(), "db.dump")
       File.write!(dump, "FAKE DUMP")
-      secret = Path.join(temporary_directory(), "secret_key_base")
-      File.write!(secret, "test-secret")
 
       archive = Path.join(temporary_directory(), "backup.tar.gz")
-      assert :ok = Backup.package_archive(archive, dump, storage, secret)
+      assert :ok = Backup.package_archive(archive, dump, storage)
       assert File.exists?(archive)
+      assert {:ok, members} = :erl_tar.table(String.to_charlist(archive), [:compressed])
+      member_names = Enum.map(members, &to_string/1)
+
+      assert Enum.sort(member_names) ==
+               ["db.dump", "storage/root.txt", "storage/tekoaA/files/2026/06/x.txt"]
+
+      refute "secret_key_base" in member_names
 
       extracted = temporary_directory()
       assert :ok = Backup.extract_archive(archive, extracted)
@@ -53,81 +56,54 @@ defmodule Taina.Nhaman.BackupTest do
 
       dump = Path.join(temporary_directory(), "db.dump")
       File.write!(dump, "D")
-      secret = Path.join(temporary_directory(), "secret_key_base")
-      File.write!(secret, "test-secret")
       archive = Path.join(temporary_directory(), "backup.tar.gz")
 
-      assert :ok = Backup.package_archive(archive, dump, storage, secret)
+      assert :ok = Backup.package_archive(archive, dump, storage)
       extracted = temporary_directory()
       assert :ok = Backup.extract_archive(archive, extracted)
       assert File.read!(Path.join(extracted, "storage/committed.txt")) == "committed"
       refute File.exists?(Path.join(extracted, "storage/staging"))
     end
 
-    test "backup and restore round-trip the persistent secret" do
+    test "backup excludes secret_key_base and restore works without it" do
       root = temporary_directory()
       storage = Path.join(root, "storage")
       File.mkdir_p!(storage)
       File.write!(Path.join(storage, "file.txt"), "new")
       dump = Path.join(root, "db.dump")
       File.write!(dump, "new-db")
-      secret = Path.join(root, "secret_key_base")
-      File.write!(secret, "persistent-secret")
       archive = Path.join(root, "backup.tar.gz")
       db = Path.join(root, "taina.db")
       restored_storage = Path.join(root, "restored-storage")
-      restored_secret = Path.join(root, "restored/secret_key_base")
       File.write!(db, "old-db")
       File.mkdir_p!(restored_storage)
       File.write!(Path.join(restored_storage, "old.txt"), "old")
 
-      Application.put_env(:taina, :config, %{
-        data_dir: Path.dirname(restored_secret),
-        secret_key_base_file: restored_secret
-      })
+      assert :ok = Backup.package_archive(archive, dump, storage)
+      assert {:ok, members} = :erl_tar.table(String.to_charlist(archive), [:compressed])
+      member_names = Enum.map(members, &to_string/1)
+      assert "db.dump" in member_names
+      assert "storage/file.txt" in member_names
+      refute "secret_key_base" in member_names
 
-      on_exit(fn -> Application.delete_env(:taina, :config) end)
-
-      assert :ok = Backup.package_archive(archive, dump, storage, secret)
       assert {:ok, :restored} = Backup.restore(archive, storage_root: restored_storage, database_path: db)
       assert File.read!(db) == "new-db"
       assert File.read!(Path.join(restored_storage, "file.txt")) == "new"
-      assert File.read!(restored_secret) == "persistent-secret"
-      assert (File.stat!(restored_secret).mode &&& 0o777) == 0o600
+      refute File.exists?(Path.join(root, "secret_key_base"))
     end
 
-    test "restore rejects a missing secret before changing existing data" do
+    test "package handles an absent storage root" do
       root = temporary_directory()
       dump = Path.join(root, "db.dump")
-      File.write!(dump, "new-db")
-      archive = Path.join(root, "missing-secret.tar.gz")
-      missing_secret = Path.join(root, "missing-secret")
+      File.write!(dump, "D")
+      archive = Path.join(root, "b.tar.gz")
 
-      assert {:error, :missing_secret} =
-               Backup.package_archive(archive, dump, Path.join(root, "missing-storage"), missing_secret)
+      assert :ok = Backup.package_archive(archive, dump, Path.join(root, "missing"))
 
-      assert {:error, :missing_secret} =
-               Backup.package_archive(archive, dump, Path.join(root, "missing-storage"))
-
-      refute File.exists?(archive)
-
-      # Old archives without a secret still fail restore validation.
-      assert :ok =
-               :erl_tar.create(
-                 String.to_charlist(archive),
-                 [{~C"db.dump", String.to_charlist(dump)}],
-                 [:compressed]
-               )
-
-      db = Path.join(root, "taina.db")
-      File.write!(db, "old-db")
-      storage = Path.join(root, "storage")
-      File.mkdir_p!(storage)
-      File.write!(Path.join(storage, "old.txt"), "old")
-
-      assert {:error, :missing_secret} = Backup.restore(archive, storage_root: storage, database_path: db)
-      assert File.read!(db) == "old-db"
-      assert File.read!(Path.join(storage, "old.txt")) == "old"
+      extracted = temporary_directory()
+      assert :ok = Backup.extract_archive(archive, extracted)
+      assert File.read!(Path.join(extracted, "db.dump")) == "D"
+      refute File.exists?(Path.join(extracted, "storage"))
     end
 
     test "restore_storage replaces prior contents" do
@@ -142,38 +118,36 @@ defmodule Taina.Nhaman.BackupTest do
       refute File.exists?(Path.join(dest, "stale.txt"))
     end
 
-    test "package handles an absent storage root" do
-      dump = Path.join(temporary_directory(), "db.dump")
+    test "extract_archive rejects archives containing secret_key_base" do
+      root = temporary_directory()
+      dump = Path.join(root, "db.dump")
+      secret = Path.join(root, "secret_key_base")
+      archive = Path.join(root, "with-secret.tar.gz")
       File.write!(dump, "D")
-      archive = Path.join(temporary_directory(), "b.tar.gz")
-      secret = Path.join(temporary_directory(), "secret_key_base")
-      File.write!(secret, "test-secret")
+      File.write!(secret, "super-secret")
 
-      assert :ok = Backup.package_archive(archive, dump, Path.join(temporary_directory(), "missing"), secret)
+      :ok =
+        :erl_tar.create(
+          String.to_charlist(archive),
+          [
+            {~C"db.dump", String.to_charlist(dump)},
+            {~C"secret_key_base", String.to_charlist(secret)}
+          ],
+          [:compressed]
+        )
 
-      extracted = temporary_directory()
-      assert :ok = Backup.extract_archive(archive, extracted)
-      assert File.read!(Path.join(extracted, "db.dump")) == "D"
-      refute File.exists?(Path.join(extracted, "storage"))
+      assert {:error, :unsafe_archive} = Backup.extract_archive(archive, Path.join(root, "out"))
     end
   end
 
-  test "run fails before creating an archive when the secret is missing" do
+  test "run returns backup_in_progress when the backup lock already exists" do
     root = temporary_directory()
-    secret = Path.join(root, "missing-secret")
-    previous = Application.get_env(:taina, :config)
-    Application.put_env(:taina, :config, %{secret_key_base_file: secret})
-
-    on_exit(fn ->
-      if previous,
-        do: Application.put_env(:taina, :config, previous),
-        else: Application.delete_env(:taina, :config)
-    end)
+    File.write!(Path.join(root, ".taina-backup.lock"), "locked")
 
     {:ok, now, 0} = DateTime.from_iso8601("2026-06-10T13:05:09Z")
     archive = Path.join(root, Backup.archive_filename(now))
 
-    assert {:error, :missing_secret} =
+    assert {:error, :backup_in_progress} =
              Backup.run(
                dir: root,
                storage_root: Path.join(root, "storage"),

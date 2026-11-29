@@ -1,37 +1,27 @@
 defmodule Taina.Nhaman.Backup do
   @moduledoc """
-  Backup e restore da instância (RFC 002, Fase 4 — Nhaman-lite).
+  Creates and restores local backups for this instance.
 
-  Um backup é um único `.tar.gz` contendo:
+  Each archive contains only `db.dump` and files under `storage/`. The database
+  dump is a standalone SQLite snapshot created with `VACUUM INTO`. Files under
+  `storage/` are committed files; upload staging is excluded.
 
-    * `db.dump` — snapshot do SQLite (`VACUUM INTO`), um arquivo de banco
-      standalone e completo;
-    * `storage/…` — os arquivos commitados do Ybira (`storage_root`), sem
-      `staging/` de uploads ainda em processamento.
+  Local backups are plaintext and share the same trust boundary as the box.
+  Restoring onto a fresh box does not restore the previous `secret_key_base`.
+  `Taina.Release.prepare/0` creates a new one on the next boot, so moradores
+  must log in again.
 
-  O destino (`dir`) é configurável — um disco USB montado, um remote sincronizado
-  por rclone, etc. (`config :taina, :backup, dir: …`). Sem criptografia no MVP:
-  off-site cifrado é o "Tainá Conecta" do pós-MVP (D10).
+  The destination is configured with `config :taina, :backup, dir:`. The archive
+  uses OTP's `:erl_tar` and the database snapshot runs while the instance is
+  online. Restore replaces the database and storage contents, so the app must be
+  stopped first.
 
-  ## Núcleo funcional / casca imperativa
-
-  Os helpers puros (`archive_filename/1`, `parse_archive_filename/1`,
-  `package_archive/3`, `extract_archive/2`, `restore_storage/2`) são testáveis
-  isoladamente e o empacotamento usa só o `:erl_tar` da OTP — sem binário
-  externo, bom para ARM. O snapshot do banco abre o arquivo SQLite com
-  `Exqlite.Sqlite3` direto (à margem do pool do Repo) e roda `VACUUM INTO`, que
-  lê o banco vivo numa transação de leitura e grava uma cópia standalone: o
-  backup roda com a instância no ar. O restore substitui o arquivo do banco
-  inteiro, então é operação de drill/recuperação com o app da caixa parado.
-
-  `run/1` é exercido em produção pelo `Taina.Nhaman.Workers.Backup` (agendado) e
-  pode ser disparado sob demanda ("backup com um clique").
+  `run/1` is used by `Taina.Nhaman.Workers.Backup` and can also be invoked by
+  the CLI.
   """
 
   @database_dump "db.dump"
-  # Archive member name, not a credential value.
-  # credo:disable-for-next-line OeditusCredo.Check.Security.HardcodedCredentials
-  @secret_file "secret_key_base"
+  @backup_lock ".taina-backup.lock"
 
   @type status :: %{
           state: status_state(),
@@ -170,26 +160,16 @@ defmodule Taina.Nhaman.Backup do
   end
 
   @doc """
-  Monta o `.tar.gz` com `db.dump`, `secret_key_base` e a árvore de `storage_root`
-  sob `storage/`. Adiciona apenas arquivos (diretórios vazios são irrelevantes
-  para o storage), com caminhos relativos determinísticos.
+  Creates a `.tar.gz` with `db.dump` and files from `storage_root` under
+  `storage/`. Empty directories are not included.
   """
   def package_archive(archive_path, dump_path, storage_root) do
-    package_archive(archive_path, dump_path, storage_root, nil)
-  end
+    entries =
+      [{String.to_charlist(@database_dump), String.to_charlist(dump_path)} | storage_entries(storage_root)]
 
-  def package_archive(archive_path, dump_path, storage_root, secret_path) do
-    with :ok <- validate_secret(secret_path) do
-      entries = [
-        {String.to_charlist(@database_dump), String.to_charlist(dump_path)},
-        {String.to_charlist(@secret_file), String.to_charlist(secret_path)}
-        | storage_entries(storage_root)
-      ]
-
-      case :erl_tar.create(String.to_charlist(archive_path), entries, [:compressed]) do
-        :ok -> :ok
-        {:error, reason} -> {:error, {:archive_failed, reason}}
-      end
+    case :erl_tar.create(String.to_charlist(archive_path), entries, [:compressed]) do
+      :ok -> :ok
+      {:error, reason} -> {:error, {:archive_failed, reason}}
     end
   end
 
@@ -228,8 +208,7 @@ defmodule Taina.Nhaman.Backup do
       with :ok <- extract_archive(archive_path, workdir),
            :ok <- validate_restore_contents(workdir),
            :ok <- restore_db(Path.join(workdir, @database_dump), db_path),
-           :ok <- restore_storage(Path.join(workdir, "storage"), storage_root),
-           :ok <- restore_secret(Path.join(workdir, @secret_file), secret_path()) do
+           :ok <- restore_storage(Path.join(workdir, "storage"), storage_root) do
         {:ok, :restored}
       end
     after
@@ -267,21 +246,55 @@ defmodule Taina.Nhaman.Backup do
     storage_root = Keyword.get(opts, :storage_root, storage_root())
     db_path = Keyword.get(opts, :database_path) || repo_db_path()
     now = Keyword.get(opts, :now, DateTime.utc_now())
-    workdir = temporary_workdir()
-    secret = secret_path()
 
-    try do
-      with :ok <- validate_secret(secret),
-           :ok <- File.mkdir_p(dir),
-           :ok <- File.mkdir_p(workdir),
-           dump_path = Path.join(workdir, @database_dump),
-           :ok <- snapshot_db(db_path, dump_path),
-           archive_path = Path.join(dir, archive_filename(now)),
-           :ok <- package_archive(archive_path, dump_path, storage_root, secret) do
-        {:ok, %{archive: archive_path, bytes: file_size(archive_path)}}
-      end
-    after
-      File.rm_rf(workdir)
+    with :ok <- File.mkdir_p(dir) do
+      with_backup_lock(dir, fn ->
+        workdir = temporary_workdir()
+
+        try do
+          with :ok <- File.mkdir_p(workdir),
+               dump_path = Path.join(workdir, @database_dump),
+               :ok <- snapshot_db(db_path, dump_path),
+               archive_path = Path.join(dir, archive_filename(now)),
+               :ok <- package_archive(archive_path, dump_path, storage_root) do
+            {:ok, %{archive: archive_path, bytes: file_size(archive_path)}}
+          end
+        after
+          File.rm_rf(workdir)
+        end
+      end)
+    end
+  end
+
+  defp with_backup_lock(dir, fun) do
+    lock_path = Path.join(dir, @backup_lock)
+
+    # The directory is operator-configured and the lock filename is fixed.
+    # credo:disable-for-next-line OeditusCredo.Check.Security.PathTraversal
+    case File.open(lock_path, [:write, :exclusive]) do
+      {:ok, lock} ->
+        try do
+          fun.()
+        after
+          File.close(lock)
+          remove_backup_lock(lock_path)
+        end
+
+      {:error, :eexist} ->
+        {:error, :backup_in_progress}
+
+      {:error, reason} ->
+        {:error, {:lock_failed, reason}}
+    end
+  end
+
+  defp remove_backup_lock(lock_path) do
+    # The lock path was built from the configured backup directory and fixed filename.
+    # credo:disable-for-next-line OeditusCredo.Check.Security.PathTraversal
+    case File.rm(lock_path) do
+      :ok -> :ok
+      {:error, :enoent} -> :ok
+      {:error, reason} -> :logger.warning("could not remove backup lock: ~p", [reason])
     end
   end
 
@@ -322,18 +335,6 @@ defmodule Taina.Nhaman.Backup do
     end
   end
 
-  defp restore_secret(path, destination) do
-    if File.regular?(path) do
-      with :ok <- File.mkdir_p(Path.dirname(destination)),
-           :ok <- File.cp(path, destination),
-           :ok <- File.chmod(destination, 0o600) do
-        validate_secret(destination)
-      end
-    else
-      {:error, :missing_secret}
-    end
-  end
-
   defp rm_if_exists(path) do
     # Paths come from operator configuration or the server-created workdir.
     # credo:disable-for-next-line OeditusCredo.Check.Security.PathTraversal
@@ -346,20 +347,13 @@ defmodule Taina.Nhaman.Backup do
 
   defp safe_member?(name) do
     not String.starts_with?(name, "/") and ".." not in Path.split(name) and
-      (name in [@database_dump, @secret_file] or String.starts_with?(name, "storage/"))
+      (name == @database_dump or String.starts_with?(name, "storage/"))
   end
 
   defp safe_members(names) do
     members = Enum.map(names, &to_string/1)
 
     if @database_dump in members and Enum.all?(members, &safe_member?/1), do: :ok, else: {:error, :unsafe_archive}
-  end
-
-  # The VACUUM INTO requires a missing destination and writes a standalone
-  # database snapshot using an ephemeral connection.
-  defp secret_path do
-    settings = Application.get_env(:taina, :config, %{})
-    Map.get(settings, :secret_key_base_file) || Path.join(Map.get(settings, :data_dir, "/app/data"), "secret_key_base")
   end
 
   defp snapshot_db(db_path, dump_path) do
@@ -428,31 +422,6 @@ defmodule Taina.Nhaman.Backup do
   end
 
   defp validate_restore_contents(workdir) do
-    if File.regular?(Path.join(workdir, @database_dump)) do
-      validate_secret(Path.join(workdir, @secret_file))
-    else
-      {:error, :missing_database}
-    end
-  end
-
-  defp validate_secret(path) when is_binary(path) do
-    if File.regular?(path), do: validate_secret_file(path), else: {:error, :missing_secret}
-  end
-
-  defp validate_secret(_path), do: {:error, :missing_secret}
-
-  ## Banco (SQLite, à margem do pool do Repo)
-
-  defp validate_secret_file(path) do
-    # The secret path is operator-configured or derived from the server workdir.
-    # credo:disable-for-next-line OeditusCredo.Check.Security.PathTraversal
-    case File.read(path) do
-      {:ok, secret} -> validate_secret_value(secret)
-      {:error, _reason} -> {:error, :missing_secret}
-    end
-  end
-
-  defp validate_secret_value(secret) do
-    if String.trim(secret) == "", do: {:error, :invalid_secret}, else: :ok
+    if File.regular?(Path.join(workdir, @database_dump)), do: :ok, else: {:error, :missing_database}
   end
 end

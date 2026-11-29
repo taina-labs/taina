@@ -25,7 +25,6 @@ defmodule Mix.Tasks.Taina.Backup.Verify do
     uniq = System.unique_integer([:positive])
     storage = Path.join(System.tmp_dir!(), "taina_backup_verify_storage_#{uniq}")
     backup_dir = Path.join(System.tmp_dir!(), "taina_backup_verify_dir_#{uniq}")
-    secret = Path.join(System.tmp_dir!(), "taina_backup_verify_secret_#{uniq}")
     marker_rel = "verify/marker.txt"
     marker_path = Path.join(storage, marker_rel)
     token = "marker-#{uniq}"
@@ -36,13 +35,6 @@ defmodule Mix.Tasks.Taina.Backup.Verify do
     # The marker lives under the server-generated temporary storage directory.
     # credo:disable-for-next-line OeditusCredo.Check.Security.PathTraversal
     File.write!(marker_path, token)
-    File.write!(secret, "verify-secret-#{uniq}")
-    File.chmod!(secret, 0o600)
-
-    Application.put_env(:taina, :config, %{
-      data_dir: System.tmp_dir!(),
-      secret_key_base_file: secret
-    })
 
     conn = open!(db_path)
     seed(conn, marker)
@@ -54,9 +46,9 @@ defmodule Mix.Tasks.Taina.Backup.Verify do
       end
 
     info("backup generated: #{archive}")
+    assert_archive_contents!(archive)
 
     destroy(conn, marker, storage)
-    File.rm!(secret)
     _ = Exqlite.Sqlite3.close(conn)
     info("data destroyed")
 
@@ -69,13 +61,11 @@ defmodule Mix.Tasks.Taina.Backup.Verify do
 
     assert_db_restored!(db_path, marker)
     assert_storage_restored!(marker_path, token)
-    assert_secret_restored!(secret, uniq)
 
     File.rm_rf(storage)
     File.rm_rf(backup_dir)
-    File.rm(secret)
 
-    Mix.shell().info([:green, "backup/restore round-trip OK", :reset])
+    Mix.shell().info([:green, "backup/restore round-trip OK without secret_key_base", :reset])
   end
 
   defp assert_db_restored!(db_path, marker) do
@@ -94,15 +84,22 @@ defmodule Mix.Tasks.Taina.Backup.Verify do
     end
   end
 
-  defp assert_secret_restored!(path, uniq) do
-    # The verification secret lives at the server-generated temporary path.
-    # credo:disable-for-next-line OeditusCredo.Check.Security.PathTraversal
-    case File.read(path) do
-      {:ok, "verify-secret-" <> suffix} ->
-        if suffix != Integer.to_string(uniq), do: Mix.raise("secret restore returned a different secret")
+  defp assert_archive_contents!(archive) do
+    case :erl_tar.table(String.to_charlist(archive), [:compressed]) do
+      {:ok, members} ->
+        members = members |> Enum.map(&to_string/1) |> Enum.sort()
+        expected = ["db.dump", "storage/verify/marker.txt"]
 
-      other ->
-        Mix.raise("secret restore failed: #{inspect(other)}")
+        if "secret_key_base" in members do
+          Mix.raise("backup archive must not contain secret_key_base")
+        end
+
+        if members != expected do
+          Mix.raise("backup archive has unexpected members: #{inspect(members)}")
+        end
+
+      {:error, reason} ->
+        Mix.raise("could not inspect backup archive: #{inspect(reason)}")
     end
   end
 
