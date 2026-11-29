@@ -177,6 +177,19 @@ jobs:
       - name: Run tests
         run: mix test
 
+  js-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run JavaScript tests
+        run: node --test assets/js/upload_queue.test.mjs assets/js/upload_queue_hook.test.mjs
+
   nixos-module:
     runs-on: ubuntu-latest
 

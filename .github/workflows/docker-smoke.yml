@@ -33,15 +33,23 @@ on:
 permissions:
   contents: read
 
-# Um job só, um runner só: a imagem fica no daemon local (buildx com load:
-# true) e o smoke sobe o container a partir dela. Separar em dois jobs nunca
-# funcionou — o segundo runner não recebia a imagem carregada no primeiro.
+# Uma execucao por plataforma: a imagem fica no daemon local (buildx com
+# load: true) e o smoke sobe o container a partir dela no mesmo runner.
 jobs:
   smoke:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - linux/amd64
+          - linux/arm64
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -52,7 +60,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          platforms: linux/amd64
+          platforms: ${{ matrix.platform }}
           load: true
           tags: taina:smoke
           cache-from: type=gha
@@ -75,7 +83,7 @@ jobs:
           update_check = false
           EOF
 
-          docker run -d --name smoke_app \
+          docker run -d --platform ${{ matrix.platform }} --memory=2g --name smoke_app \
             -e TAINA_CONFIG=/app/taina.conf \
             -v "$PWD/taina-smoke.conf:/app/taina.conf:ro" \
             -v taina_smoke_data:/app/data \
