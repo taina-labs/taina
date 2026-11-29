@@ -1,5 +1,8 @@
 defmodule TainaWeb.Telemetry do
-  @moduledoc false
+  @moduledoc """
+  1.0 keeps the local :telemetry substrate for Phoenix, Ecto, and Oban.
+  The local metrics UI is deferred to 1.1.0.
+  """
   use Supervisor
 
   import Telemetry.Metrics
