@@ -15,7 +15,7 @@ services:
         source: storage
         target: /app/storage
       - type: bind
-        source: ./backups
+        source: ${TAINA_BACKUP_HOST_DIR:-./backups}
         target: /app/backups
         bind:
           create_host_path: false

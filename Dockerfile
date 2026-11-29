@@ -109,6 +109,9 @@ RUN mkdir -p /app/data /app/storage /app/backups \
 
 # Set runner ENV
 ENV MIX_ENV="prod"
+# Limit glibc arenas and libvips workers to prevent RSS bloat on low-RAM boxes.
+ENV MALLOC_ARENA_MAX="2"
+ENV VIPS_CONCURRENCY="1"
 
 # Only copy the final release from the build stage
 COPY --from=builder --chown=nobody:root /app/_build/${MIX_ENV}/rel/taina ./

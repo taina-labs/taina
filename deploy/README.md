@@ -13,7 +13,7 @@ $EDITOR taina.conf
 docker compose up --detach --wait
 ```
 
-O serviço publica `127.0.0.1:4000` e guarda estado nos volumes Docker `taina-data` e `taina-storage`. Backups vão para o diretório do host montado em `/app/backups`, por padrão `./backups`. Use outro disco ou ponto de montagem para recuperação de desastre. A tag da imagem fica fixada em `compose.yaml` e muda com o release.
+O servico publica `127.0.0.1:4000` e guarda estado nos volumes Docker `taina-data` e `taina-storage`. Backups vao para o diretorio do host montado em `/app/backups`. `TAINA_BACKUP_HOST_DIR` define o diretorio no host e, por padrao, usa `./backups`; por exemplo, defina `TAINA_BACKUP_HOST_DIR=/mnt/backup` no arquivo `.env` do Compose para usar um disco externo. A tag da imagem fica fixada em `compose.yaml` e muda com o release.
 
 O Compose controla o ciclo de vida. Use `docker compose stop`, `restart`, `ps`, `logs` e `pull` diretamente. O adaptador encaminha comandos de domínio do release:
 

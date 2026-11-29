@@ -52,7 +52,6 @@
   ];
   collisions = builtins.filter (key: builtins.hasAttr key cfg.settings) deploymentKeys;
   userSpec = "${toString container.uid}:${toString container.gid}";
-  requiredMounts = lib.unique (container.requiredMounts ++ [container.dataDir cfg.storageDir cfg.backupDir]);
   storageChecks = concatStringsSep "\n" (map (path: "  require_mount ${escapeShellArg (toString path)}") container.requiredMounts);
 
   operator = pkgs.writeShellApplication {
@@ -157,14 +156,6 @@ in {
         "d '${cfg.backupDir}' 0750 taina taina -"
       ];
 
-      systemd.services.taina-backup = {
-        description = "Taina backup";
-        unitConfig.RequiresMountsFor = requiredMounts;
-        serviceConfig = {
-          Type = "oneshot";
-          ExecStart = "${operator}/bin/taina backup";
-        };
-      };
       environment.systemPackages = [operator];
     })
   ];

@@ -9,6 +9,7 @@ defmodule Taina.Application do
 
   @impl true
   def start(_type, _args) do
+    configure_vips()
     load_lexicons()
 
     children = [
@@ -48,5 +49,10 @@ defmodule Taina.Application do
     Enum.each(problems, fn {path, reason} ->
       Logger.warning("Lexicon invalido ignorado: #{path} (#{inspect(reason)})")
     end)
+  end
+
+  defp configure_vips do
+    Vix.Vips.cache_set_max(0)
+    Vix.Vips.cache_set_max_mem(0)
   end
 end

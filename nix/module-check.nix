@@ -58,8 +58,7 @@ in
     assert config.users.users.taina.uid == 993;
     assert config.users.groups.taina.gid == 993;
     assert nixpkgs.lib.hasInfix "mountpoint -q /zdata" config.systemd.services.taina.preStart;
-    assert config.systemd.services.taina-backup.serviceConfig.Type == "oneshot";
-    assert nixpkgs.lib.hasInfix "/bin/taina backup" config.systemd.services.taina-backup.serviceConfig.ExecStart;
+    assert !(config.systemd.services ? taina-backup);
     assert !(config.services.taina ? enable);
     assert !(config.services.taina ? image);
     assert !(config.services.taina ? port);
