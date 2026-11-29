@@ -107,7 +107,7 @@ defmodule TainaWeb.SaudeLive do
       socket
       |> assign(:painel, %{
         stats: stats,
-        backup: Backup.last_backup(),
+        backup: Backup.status(),
         update_status: socket.assigns.update_status,
         zelador?: Maraca.zelador?(scope.ava),
         zeladores: zelador_names(members)
@@ -127,19 +127,16 @@ defmodule TainaWeb.SaudeLive do
   defp backup_button?(%{zelador?: true}), do: Backup.enabled?()
   defp backup_button?(_painel), do: false
 
-  # Em dia é "Backup em dia"; caixa nova (nunca houve backup) é atenção e
-  # backup ilegível é problema (o board `atenção` pinta o falhado de
-  # vermelho). A palavra nasce no resumo da Saúde, o mesmo veredito do hub.
-  defp backup_row({:ok, _guardou}), do: %{state: "ok", title: gettext("Backup em dia")}
-
-  defp backup_row({:error, reason}) do
-    %{line: title} = backup_verdict({:error, reason})
-
-    %{state: backup_state(reason), title: title}
+  # O status da origem decide o veredito. Um arquivo antigo no destino nao
+  # torna um backup desativado um backup em dia.
+  defp backup_row(backup) do
+    %{state: state, line: title} = backup_verdict(backup)
+    %{state: backup_state(state), title: title}
   end
 
-  defp backup_state(reason) when reason in [:none, :no_dir], do: @attention_state
-  defp backup_state(_reason), do: "problem"
+  defp backup_state(:ok), do: "ok"
+  defp backup_state(:attention), do: @attention_state
+  defp backup_state(:problem), do: "problem"
 
   # O veredito do backup, isolado do disco: sem cota nem dados físicos, a
   # linha do resumo é só do backup (`TainaWeb.Saude`).

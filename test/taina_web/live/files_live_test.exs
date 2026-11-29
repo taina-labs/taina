@@ -447,6 +447,14 @@ defmodule TainaWeb.FilesLiveTest do
       refute html =~ "rascunho.txt"
     end
 
+    test "rename confirmation without an open target does not crash", %{conn: conn, ava: ava} do
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/casa")
+
+      html = render_submit(lv, "rename_item", %{"folder" => %{"name" => "ignored.txt"}})
+
+      refute html =~ "ignored.txt"
+    end
+
     test "move arquivo pelo seletor de pastas", %{conn: conn, scope: scope, ava: ava} do
       {:ok, destino} = Ybira.create_folder(scope, %{name: "Destino"})
       {:ok, file} = Ybira.upload(scope, tmp_upload_fixture("oi", "solto.txt"))

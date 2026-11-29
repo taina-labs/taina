@@ -14,7 +14,7 @@ defmodule TainaWeb.SaudeTest do
       assert resumo == %{state: :ok, line: "Backup em dia"}
     end
 
-    test ":attention com \"Último backup falhou\" mesmo sem cota definida" do
+    test ":problem com \"Último backup falhou\" mesmo sem cota definida" do
       resumo =
         Saude.summary_line(%{
           storage: %{used_bytes: 9_000, quota_bytes: nil},
@@ -23,7 +23,24 @@ defmodule TainaWeb.SaudeTest do
 
       # Sem limite em bytes o disco por si so nunca chama atencao; o backup
       # e quem fala. Backup ilegivel fala "falhou".
-      assert resumo == %{state: :attention, line: "Último backup falhou"}
+      assert resumo == %{state: :problem, line: "Último backup falhou"}
+    end
+
+    test "handles every Backup.status/0 state" do
+      statuses = [
+        {%{state: :ok, at: DateTime.utc_now(), bytes: 100}, :ok, "Backup em dia"},
+        {%{state: :disabled, at: nil, bytes: nil}, :attention, "Backup desativado"},
+        {%{state: :not_configured, at: nil, bytes: nil}, :attention, "Nenhum backup ainda"},
+        {%{state: :none, at: nil, bytes: nil}, :attention, "Nenhum backup ainda"},
+        {%{state: :unreadable, at: nil, bytes: nil}, :problem, "Último backup falhou"}
+      ]
+
+      for {backup, state, line} <- statuses do
+        assert Saude.summary_line(%{
+                 storage: %{used_bytes: 10, quota_bytes: 100},
+                 backup: backup
+               }) == %{state: state, line: line}
+      end
     end
 
     test ":attention com \"Nenhum backup ainda\" quando nunca houve backup" do
@@ -66,14 +83,14 @@ defmodule TainaWeb.SaudeTest do
       assert resumo == %{state: :attention, line: "Disco quase cheio"}
     end
 
-    test ":attention com \"Último backup falhou\" em {:error, _}" do
+    test ":problem com \"Último backup falhou\" em {:error, _}" do
       resumo =
         Saude.summary_line(%{
           storage: %{used_bytes: 10, quota_bytes: 100},
           backup: {:error, :unreadable}
         })
 
-      assert resumo == %{state: :attention, line: "Último backup falhou"}
+      assert resumo == %{state: :problem, line: "Último backup falhou"}
     end
   end
 

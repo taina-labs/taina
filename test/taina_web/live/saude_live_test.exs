@@ -16,6 +16,7 @@ defmodule TainaWeb.SaudeLiveTest do
 
   alias Ecto.Changeset
   alias Taina.Maraca
+  alias Taina.Nhaman.Backup
   alias Taina.Repo
   alias Taina.Scope
 
@@ -119,6 +120,8 @@ defmodule TainaWeb.SaudeLiveTest do
     conn: conn,
     morador: morador
   } do
+    Application.put_env(:taina, :backup, enabled: true, dir: backup_dir())
+
     {:ok, lv, html} = conn |> log_in(morador) |> live(~p"/saude")
 
     assert html =~ "ESTADO DA NUVEM"
@@ -160,10 +163,26 @@ defmodule TainaWeb.SaudeLiveTest do
     assert event.payload["actor"] == zelador.public_id
   end
 
-  test "zelador sem backup configurado ouve isso, sem botão de beco sem saída", %{conn: conn, zelador: zelador} do
+  test "disabled backup does not become up to date when an archive exists", %{
+    conn: conn,
+    morador: morador
+  } do
+    dir = backup_dir()
+    archive = Path.join(dir, Backup.archive_filename(now()))
+    File.write!(archive, "existing archive")
+    Application.put_env(:taina, :backup, enabled: false, dir: dir)
+
+    {:ok, _lv, html} = conn |> log_in(morador) |> live(~p"/saude")
+
+    assert html =~ "Backup desativado"
+    refute html =~ "Backup em dia"
+    assert html =~ "status-line--attention"
+  end
+
+  test "zelador com backup desativado ve o estado, sem botao", %{conn: conn, zelador: zelador} do
     {:ok, lv, html} = conn |> log_in(zelador) |> live(~p"/saude")
 
-    assert html =~ "Nenhum backup ainda"
+    assert html =~ "Backup desativado"
     assert html =~ "Você cuida da nuvem. O backup é a sua parte; os arquivos continuam de cada um."
     refute has_element?(lv, ~S(button[phx-click="run_backup"]))
   end

@@ -89,7 +89,7 @@ defmodule TainaWeb.HomeLive do
   defp community_rows(members, events, storage, resource_names) do
     actor_names = Map.new(members, &{&1.public_id, person_name(&1)})
     names = %{actors: actor_names, resources: resource_names}
-    summary = Saude.summary_line(%{storage: storage, backup: Backup.last_backup()})
+    summary = Saude.summary_line(%{storage: storage, backup: Backup.status()})
 
     [
       %{mark: "mural", title: gettext("Mural"), meta: mural_meta(events, names), path: ~p"/mural"},

@@ -662,18 +662,22 @@ defmodule TainaWeb.FilesLive do
   end
 
   def handle_event("rename_item", %{"folder" => %{"name" => name}}, socket) do
-    %{kind: kind, id: id} = socket.assigns.rename_target
+    case socket.assigns.rename_target do
+      nil ->
+        {:noreply, socket}
 
-    result =
-      case kind do
-        "folder" -> Ybira.rename_folder(socket.assigns.current_scope, id, name)
-        "file" -> Ybira.rename_file(socket.assigns.current_scope, id, name)
-        _ -> {:error, :invalid_kind}
-      end
+      %{kind: kind, id: id} ->
+        result =
+          case kind do
+            "folder" -> Ybira.rename_folder(socket.assigns.current_scope, id, name)
+            "file" -> Ybira.rename_file(socket.assigns.current_scope, id, name)
+            _ -> {:error, :invalid_kind}
+          end
 
-    case result do
-      {:ok, _} -> {:noreply, refresh(socket)}
-      {:error, _} -> {:noreply, put_flash(socket, :error, gettext("Não foi possível renomear."))}
+        case result do
+          {:ok, _} -> {:noreply, refresh(socket)}
+          {:error, _} -> {:noreply, put_flash(socket, :error, gettext("Não foi possível renomear."))}
+        end
     end
   end
 

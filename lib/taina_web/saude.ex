@@ -2,11 +2,11 @@ defmodule TainaWeb.Saude do
   @moduledoc """
   A decisão de estado da Saúde, pura e única (docs/web-revamp-spec.md 6.1/6.4).
 
-  O hub ("Da comunidade") e a página Saúde compartilham a mesma resposta para
-  "está tudo em dia?": uma única linha, `:ok` ou `:attention`, extraída do
-  estado do disco e do backup. Aqui é o lugar do veredito; as telas só ligam o
-  resultado. Os dados lógicos vêm de `Ybira.storage_stats/1`, os físicos de
-  `TainaWeb.Disk`, e o backup de `Taina.Nhaman.Backup.last_backup/0`.
+  O hub ("Da comunidade") e a pagina Saude compartilham a mesma resposta para
+  "esta tudo em dia?": uma unica linha, `:ok`, `:attention` ou `:problem`,
+  extraida do estado do disco e do backup. Aqui e o lugar do veredito; as telas
+  so ligam o resultado. Os dados logicos vem de `Ybira.storage_stats/1`, os
+  fisicos de `TainaWeb.Disk`, e o backup de `Taina.Nhaman.Backup.status/0`.
 
   Nenhuma consulta aqui: dados entram, frase sai. O limite compartilhado é o
   "acabando" do disco (90% da cota ou no máximo 10% de espaço físico livre).
@@ -23,11 +23,12 @@ defmodule TainaWeb.Saude do
           optional(:disk_total_bytes) => integer() | nil,
           optional(:disk_free_bytes) => integer() | nil
         }
-  @type summary :: %{state: :ok | :attention, line: String.t()}
+  @type summary :: %{state: :ok | :attention | :problem, line: String.t()}
 
-  @doc "O último backup falhou? Só o `{:error, _}` chama atenção."
+  @doc "O status do backup pede atencao quando nao esta em dia."
   @spec backup_attention?(term()) :: boolean()
   def backup_attention?({:error, _reason}), do: true
+  def backup_attention?(%{state: state}) when state in [:disabled, :not_configured, :none, :unreadable], do: true
   def backup_attention?(_backup), do: false
 
   @doc """
@@ -46,19 +47,21 @@ defmodule TainaWeb.Saude do
   A linha de resumo da Saúde, copiada das telas Penpot:
 
     * em dia: "Backup em dia"
+    * backup desativado: "Backup desativado"
     * atenção (disco): "Disco quase cheio"
-    * atenção (backup ilegível): "Último backup falhou"
-    * atenção (nunca houve backup): "Nenhum backup ainda"
+    * problema (backup ilegível): "Último backup falhou"
+    * atenção (backup não configurado ou inexistente): "Nenhum backup ainda"
 
   O disco fala primeiro (é o fato mais apertado da caixa); o backup, depois.
   Aceita o mapa de blocos do hub: `%{storage: stats, backup: backup}`.
   """
   @spec summary_line(%{storage: storage_stats(), backup: term()}) :: summary()
   def summary_line(%{storage: storage, backup: backup}) do
-    cond do
-      disk_attention?(storage) -> %{state: :attention, line: gettext("Disco quase cheio")}
-      backup_attention?(backup) -> %{state: :attention, line: backup_line(backup)}
-      true -> %{state: :ok, line: gettext("Backup em dia")}
+    case {disk_attention?(storage), backup_verdict_state(backup)} do
+      {true, _backup_state} -> %{state: :attention, line: gettext("Disco quase cheio")}
+      {false, :attention} -> %{state: :attention, line: backup_line(backup)}
+      {false, :problem} -> %{state: :problem, line: backup_line(backup)}
+      {false, :ok} -> %{state: :ok, line: gettext("Backup em dia")}
     end
   end
 
@@ -66,8 +69,18 @@ defmodule TainaWeb.Saude do
   # seria mentira (honestidade, RFC_003). Esse estado não está num board do
   # Penpot (os boards sempre mostram um backup existindo), então a frase é a
   # que o `SaudeLive` já dizia nesse caso.
+  defp backup_line(%{state: :disabled}), do: gettext("Backup desativado")
+  defp backup_line(%{state: state}) when state in [:none, :not_configured], do: gettext("Nenhum backup ainda")
+  defp backup_line(%{state: :unreadable}), do: gettext("Último backup falhou")
   defp backup_line({:error, reason}) when reason in [:none, :no_dir], do: gettext("Nenhum backup ainda")
   defp backup_line(_backup), do: gettext("Último backup falhou")
+
+  defp backup_verdict_state(%{state: :disabled}), do: :attention
+  defp backup_verdict_state(%{state: state}) when state in [:none, :not_configured], do: :attention
+  defp backup_verdict_state(%{state: :unreadable}), do: :problem
+  defp backup_verdict_state({:error, reason}) when reason in [:none, :no_dir], do: :attention
+  defp backup_verdict_state({:error, _reason}), do: :problem
+  defp backup_verdict_state(_backup), do: :ok
 
   defp quota_attention?(%{used_bytes: used, quota_bytes: quota})
        when is_integer(used) and is_integer(quota) and quota > 0, do: used * 100 >= quota * @disk_warning_percent
