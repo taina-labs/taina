@@ -29,7 +29,10 @@ defmodule TainaWeb.Endpoint do
     from: :taina,
     gzip: not code_reloading?,
     only: TainaWeb.static_paths(),
-    content_types: %{"openapi.yaml" => "application/yaml"}
+    content_types: %{
+      "openapi.yaml" => "application/yaml",
+      "manifest.webmanifest" => "application/manifest+json"
+    }
 
   # Code reloading can be explicitly enabled under the
   # :code_reloader configuration of your endpoint.

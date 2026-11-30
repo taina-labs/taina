@@ -17,8 +17,10 @@
     na lista de moradores virariam links acionáveis sem querer); esta meta
     desliga a detecção automática. --%>
     <meta name="format-detection" content="telephone=no" />
+    <link rel="manifest" href={~p"/manifest.webmanifest"} />
     <link rel="icon" href={~p"/favicon.ico"} sizes="48x48" />
     <link rel="icon" href={~p"/icons/favicon.svg"} type="image/svg+xml" />
+    <link rel="apple-touch-icon" sizes="180x180" href={~p"/icons/apple-touch-icon.png"} />
     <.live_title default={gettext("Tainá")} suffix={" - " <> gettext("Tainá")}>
       {assigns[:page_title]}
     </.live_title>

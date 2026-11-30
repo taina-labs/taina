@@ -18,7 +18,7 @@ defmodule TainaWeb do
   """
 
   def static_paths do
-    ~W(assets fonts icons robots.txt favicon.ico openapi.yaml)
+    ~W(assets fonts icons robots.txt favicon.ico openapi.yaml manifest.webmanifest)
   end
 
   def router do
