@@ -22,12 +22,12 @@ defmodule TainaWeb.FilesLive do
 
   use TainaWeb, :live_view
 
+  import TainaWeb.Files.ViewModel
+
   alias Taina.Maraca
   alias Taina.Ybira
   alias TainaWeb.InternalPath
   alias TainaWeb.Layouts
-  alias Ypy.Ybira.File
-  alias Ypy.Ybira.Folder
 
   @impl true
   def mount(_params, _session, socket) do
@@ -77,11 +77,9 @@ defmodule TainaWeb.FilesLive do
     end
   end
 
-  # --- casca imperativa: o handle_params só assign/stream ---
-
   defp apply_selected_items(selection, operation) do
     selection
-    |> Enum.sort()
+    |> sort_selection()
     |> Enum.reduce({0, 0}, fn {kind, id}, {succeeded, failed} ->
       case operation.(kind, id) do
         {:ok, _item} -> {succeeded + 1, failed}
@@ -91,6 +89,7 @@ defmodule TainaWeb.FilesLive do
   end
 
   defp apply_zona(scope, "file", "publicar", id), do: Ybira.publicar_file(scope, id)
+  # --- casca imperativa: o handle_params só assign/stream ---
   defp apply_zona(scope, "file", "voltar", id), do: Ybira.tirar_file_da_praca(scope, id)
   defp apply_zona(scope, "folder", "publicar", id), do: Ybira.publicar_folder(scope, id)
   defp apply_zona(scope, "folder", "voltar", id), do: Ybira.tirar_folder_da_praca(scope, id)
@@ -126,7 +125,7 @@ defmodule TainaWeb.FilesLive do
     |> assign(:move_tree, [])
     |> assign(:names, page.names)
     |> assign(:next_cursor, page.next_cursor)
-    |> assign(:page_title, (folder && folder.nome) || gettext("Documentos"))
+    |> assign(:page_title, page_title(folder))
     |> assign(:rename_target, nil)
     |> assign(:return_to, return_to)
     |> assign(:selection, MapSet.new())
@@ -134,87 +133,11 @@ defmodule TainaWeb.FilesLive do
     |> stream(:files, page.files, reset: true)
   end
 
-  defp base_meta(file), do: "#{file_kind(file.mime)}, #{format_bytes(file.tamanho)}"
-
-  # Criar pasta no início é sempre possível; dentro de pasta alheia, o
-  # servidor recusa, então o botão nem aparece (não oferecer o que rejeita).
-  defp can_create_here?(_scope, nil), do: true
-  defp can_create_here?(scope, folder), do: own?(scope, folder)
-
-  # "3 arquivos, atualizados ontem" (board pasta): a contagem de arquivos da
-  # listagem corrente e o dia relativo da pasta no fuso da comunidade.
-  # Migalha do desktop (spec 6.2): enraizada na zona ("Praça > Atas"), sem
-  # repetir "Início" nem "Documentos" (nota do board "Web / Ybira Casa"). Na
-  # raiz da zona, um elo só. No mobile o bloco inteiro some por CSS; quem
-  # carrega o parente é a palavra do voltar.
-  defp crumbs(zona, []) do
-    [%{label: zone_label(zona), current: true}]
-  end
-
-  defp crumbs(zona, chain) do
-    zone = %{label: zone_label(zona), navigate: zone_path(zona)}
-
-    links =
-      for folder <- Enum.drop(chain, -1) do
-        %{label: folder.nome, navigate: ~p"/documentos/pasta/#{folder.rkey}"}
-      end
-
-    current = chain |> List.last() |> then(&%{label: &1.nome, current: true})
-
-    Enum.reverse([current | Enum.reverse(links, [zone])])
-  end
-
   defp delete_selected_items(scope, selection) do
     apply_selected_items(selection, fn
       "file", id -> Ybira.delete_file(scope, id)
       "folder", id -> Ybira.delete_folder(scope, id)
     end)
-  end
-
-  # Só pasta SUA é alvo de soltar: o servidor recusa mover para pasta
-  # alheia, então a UI não destaca o que não vai funcionar. nil faz o
-  # atributo nem chegar ao HTML.
-  defp drop_folder(scope, folder) do
-    if own?(scope, folder), do: folder.rkey
-  end
-
-  # O estado vazio diz a verdade sobre onde a pessoa está (boards "vazio"):
-  # na raiz, a zona fala; dentro de pasta, a pasta fala. E na casa alheia a
-  # cópia para de fingir que a pasta é sua.
-  defp empty_copy(:praca, nil, _scope),
-    do:
-      {gettext("A praça está vazia"),
-       gettext("Quando alguém publicar um arquivo na praça, ele aparece aqui para toda a comunidade.")}
-
-  defp empty_copy(:praca, _folder, _scope),
-    do: {gettext("Nada na praça desta pasta"), gettext("O que esta pasta guardar de comum aparece aqui.")}
-
-  defp empty_copy(:casa, nil, _scope),
-    do: {gettext("Sua casa está vazia"), gettext("Envie um arquivo. Ele fica só com você até você publicar na praça.")}
-
-  defp empty_copy(:casa, folder, scope) do
-    if own?(scope, folder) do
-      {gettext("Nada nesta pasta"), gettext("Envie um arquivo. Ele fica só com você até você publicar na praça.")}
-    else
-      {gettext("Nada para você nesta pasta"), gettext("Só aparece o que a pessoa deixar você ver.")}
-    end
-  end
-
-  defp excluded_move_folder_ids("folder", rkey, folders) do
-    case Enum.find(folders, &(&1.rkey == rkey)) do
-      nil -> MapSet.new()
-      folder -> folder_exclusions(folders, [folder.id])
-    end
-  end
-
-  defp excluded_move_folder_ids(_kind, _rkey, _folders), do: MapSet.new()
-
-  # Meta da linha (boards): "PDF, 1,2 MB, só você" na casa; na praça quem
-  # enviou, "enviado por Maria" (ou "enviado por você").
-  defp file_meta(file, names, ava_id) do
-    [base_meta(file), ownership_or_sender(file, names, ava_id)]
-    |> Enum.reject(&is_nil/1)
-    |> Enum.join(", ")
   end
 
   # "Pasta, 4 itens" (board): o agregado por pasta vem do contexto e vira o
@@ -226,59 +149,6 @@ defmodule TainaWeb.FilesLive do
       {:error, _reason} -> %{}
     end
   end
-
-  defp folder_exclusions(folders, root_ids) do
-    children = Enum.group_by(folders, & &1.parent_id)
-
-    Enum.reduce(root_ids, MapSet.new(), fn root_id, excluded ->
-      root_id
-      |> folder_subtree_ids(children)
-      |> Enum.reduce(excluded, &MapSet.put(&2, &1))
-    end)
-  end
-
-  # "3 arquivos, atualizados ontem" (board pasta): a contagem de arquivos da
-  # listagem corrente e o dia relativo da pasta no fuso da comunidade.
-  defp folder_meta(file_count, updated_at) do
-    ngettext("1 arquivo, atualizado %{when}", "%{count} arquivos, atualizados %{when}", file_count,
-      when: relative_time(updated_at)
-    )
-  end
-
-  defp folder_row_meta(folder, counts) do
-    case Map.get(counts, folder.id) do
-      nil -> gettext("Pasta")
-      count -> ngettext("Pasta, %{count} item", "Pasta, %{count} itens", count, count: count)
-    end
-  end
-
-  defp folder_subtree_ids(folder_id, children) do
-    descendants =
-      children
-      |> Map.get(folder_id, [])
-      |> Enum.flat_map(&folder_subtree_ids(&1.id, children))
-
-    [folder_id | descendants]
-  end
-
-  defp folder_tree(folders, excluded_ids) do
-    folders
-    |> Enum.reject(&MapSet.member?(excluded_ids, &1.id))
-    |> Enum.group_by(& &1.parent_id)
-    |> folder_tree_nodes(nil)
-  end
-
-  defp folder_tree_nodes(children, parent_id) do
-    children
-    |> Map.get(parent_id, [])
-    |> Enum.sort_by(&String.downcase(&1.nome))
-    |> Enum.map(fn folder ->
-      %{folder: folder, children: folder_tree_nodes(children, folder.id)}
-    end)
-  end
-
-  defp item_path("file", rkey), do: ~p"/documentos/#{rkey}"
-  defp item_path("folder", rkey), do: ~p"/documentos/pasta/#{rkey}"
 
   defp load_folder(_scope, nil), do: {:ok, nil}
   defp load_folder(scope, rkey), do: Ybira.get_folder(scope, rkey)
@@ -299,68 +169,18 @@ defmodule TainaWeb.FilesLive do
     end
   end
 
-  defp maybe_selection_flash(socket, _action, 0, 0), do: socket
-
-  defp maybe_selection_flash(socket, action, succeeded, 0) do
-    message =
-      case action do
-        :move ->
-          ngettext("1 item movido.", "%{count} itens movidos.", succeeded, count: succeeded)
-
-        :delete ->
-          ngettext("1 item enviado para a lixeira.", "%{count} itens enviados para a lixeira.", succeeded,
-            count: succeeded
-          )
-      end
-
-    put_flash(socket, :info, message)
-  end
-
   defp maybe_selection_flash(socket, action, succeeded, failed) do
-    success =
-      case action do
-        :move ->
-          ngettext("1 item movido", "%{count} itens movidos", succeeded, count: succeeded)
-
-        :delete ->
-          ngettext("1 item enviado para a lixeira", "%{count} itens enviados para a lixeira", succeeded, count: succeeded)
-      end
-
-    put_flash(
-      socket,
-      :error,
-      gettext("%{success}; %{count} não puderam ser concluídos.", success: success, count: failed)
-    )
+    case selection_flash(action, succeeded, failed) do
+      nil -> socket
+      {kind, message} -> put_flash(socket, kind, message)
+    end
   end
-
-  defp menu_title("file"), do: gettext("Ações do arquivo")
-  defp menu_title("folder"), do: gettext("Ações da pasta")
-
-  defp move_command(%{kind: "selection"}, target), do: JS.push("move_selected", value: %{target: target || ""})
-
-  defp move_command(%{kind: kind, id: id}, target),
-    do: JS.push("move_item", value: %{kind: kind, id: id, target: target || ""})
 
   defp move_selected_items(scope, selection, target) do
     apply_selected_items(selection, fn
       "file", id -> Ybira.move_file(scope, id, target)
       "folder", id -> Ybira.move_folder(scope, id, target)
     end)
-  end
-
-  defp name_map(members), do: Map.new(members, &{&1.id, person_name(&1)})
-
-  defp normalize_target(target) when target in [nil, ""], do: nil
-  defp normalize_target(target), do: target
-
-  defp own?(scope, item), do: scope.ava.id == item.dono_id
-
-  defp own_actions(item, scope, base) do
-    if own?(scope, item) do
-      Enum.reverse([:remover, :renomear, :mover, zona_action(item.zona) | Enum.reverse(base)])
-    else
-      base
-    end
   end
 
   defp owned_resource(scope, "file", rkey) do
@@ -377,19 +197,6 @@ defmodule TainaWeb.FilesLive do
     end
   end
 
-  defp ownership_or_sender(%{zona: :casa, dono_id: dono_id}, _names, dono_id), do: gettext("só você")
-  defp ownership_or_sender(%{dono_id: dono_id}, _names, dono_id), do: gettext("enviado por você")
-
-  defp ownership_or_sender(file, names, _ava_id) do
-    case Map.get(names, file.dono_id) do
-      nil -> nil
-      name -> gettext("enviado por %{name}", name: name)
-    end
-  end
-
-  defp parent_of([_current]), do: nil
-  defp parent_of(path), do: Enum.at(path, -2)
-
   # Recarrega a pasta atual reaproveitando o handle_params.
   defp refresh(socket) do
     to =
@@ -401,70 +208,15 @@ defmodule TainaWeb.FilesLive do
     push_patch(socket, to: to)
   end
 
-  # Quais ações a linha oferece (spec 6.2): função pura do (item, escopo).
-  # Só quem é dono publica, move, renomeia e remove; para quem não é, nada
-  # daqui funciona no servidor. Pasta não baixa (não há download de pasta).
-  defp row_actions(%File{} = file, scope), do: own_actions(file, scope, [:abrir, :baixar])
-  defp row_actions(%Folder{} = folder, scope), do: own_actions(folder, scope, [:abrir])
-
-  defp selected?(selection, kind, id), do: MapSet.member?(selection, {kind, id})
-
-  defp selected_folder_ids(items) do
-    for %{kind: "folder", item: %Folder{id: id}} <- items, do: id
-  end
-
   defp selected_items(scope, selection) do
     selection
-    |> Enum.sort()
+    |> sort_selection()
     |> Enum.flat_map(fn {kind, id} ->
       case owned_resource(scope, kind, id) do
         {:ok, item} -> [%{kind: kind, id: id, item: item}]
         {:error, _reason} -> []
       end
     end)
-  end
-
-  defp selection_name(1), do: gettext("1 item selecionado")
-  defp selection_name(count), do: gettext("%{count} itens selecionados", count: count)
-
-  # Voltar da casca: na raiz, o hub ("Início"); dentro de pasta, o parente
-  # (a penúltima elo da mesma cadeia da migalha) ou, a um nível do topo, a
-  # raiz da própria zona.
-  defp shell_back(nil, _breadcrumb, _zona), do: ~p"/"
-
-  defp shell_back(_folder_rkey, breadcrumb, zona) do
-    case parent_of(breadcrumb) do
-      %{rkey: parent_rkey} -> ~p"/documentos/pasta/#{parent_rkey}"
-      _no_parent -> zone_path(zona)
-    end
-  end
-
-  # Diálogo destrutivo (board "Overlay / Dialog remover"): o arquivo vai para
-  # a lixeira e some de vez depois de 30 dias; a pasta vai com o que tem
-  # dentro e volta como unidade.
-  defp confirm_title(%{kind: "publish-folder"}), do: gettext("Publicar pasta e conteúdo na praça?")
-
-  defp confirm_title(%{kind: "selection-delete", count: count}),
-    do: ngettext("Remover 1 item?", "Remover %{count} itens?", count, count: count)
-
-  defp confirm_title(%{name: name}), do: gettext("Remover %{name}?", name: name)
-  defp confirm_title(_confirm), do: nil
-
-  # A palavra do voltar é o nome do parente (regra 1.5, teto de 12 caracteres
-  # em back_label/1); sem parente, a saída padrão da casca ("Início").
-  defp shell_back_label(nil, _breadcrumb), do: nil
-
-  defp shell_back_label(_folder_rkey, breadcrumb) do
-    case parent_of(breadcrumb) do
-      %{nome: nome} -> back_label(nome)
-      _no_parent -> nil
-    end
-  end
-
-  # Selection is server state; the key is only meaningful after `owned_resource`
-  # has checked the current scope.
-  defp toggle_selection(selection, item) do
-    if MapSet.member?(selection, item), do: MapSet.delete(selection, item), else: MapSet.put(selection, item)
   end
 
   defp update_zone(socket, kind, action, id) do
@@ -478,28 +230,6 @@ defmodule TainaWeb.FilesLive do
         socket |> put_flash(:error, zona_flash(action, :error)) |> refresh()
     end
   end
-
-  defp upload_path(folder_id, return_to) do
-    params = [return_to: return_to] ++ if(folder_id, do: [pasta: folder_id], else: [])
-    ~p"/documentos/enviar?#{params}"
-  end
-
-  # A ação oferecida é sempre a oposta da zona atual (consentimento, RFC_003).
-  defp zona_action(:casa), do: :publicar
-  defp zona_action(:praca), do: :voltar
-
-  defp zona_flash("publicar", :ok), do: gettext("Publicado na praça.")
-  defp zona_flash("publicar", :error), do: gettext("Não foi possível publicar na praça.")
-  defp zona_flash("voltar", :ok), do: gettext("Tirado da praça.")
-  defp zona_flash("voltar", :error), do: gettext("Não foi possível tirar da praça.")
-
-  defp zone_label(:praca), do: gettext("Praça")
-  defp zone_label(:casa), do: gettext("Casa")
-
-  # A zona é a aba: nas rotas raiz é a live_action; dentro de pasta, a da
-  # pasta (spec 6.2).
-  defp zone_of(live_action, _folder) when live_action in [:praca, :casa], do: live_action
-  defp zone_of(_folder_action, folder), do: folder.zona
 
   @impl true
   def handle_event("load_more", _params, socket) do
@@ -777,36 +507,6 @@ defmodule TainaWeb.FilesLive do
   @impl true
   def handle_info(_message, socket), do: {:noreply, socket}
 
-  # --- core puro: dados -> dados ---
-
-  # O quadradinho da linha: foto leva o acento do Jaci, vídeo o do vídeo, o
-  # resto o documento (o mesmo mapa do hub).
-  defp zone_path(:praca), do: ~p"/documentos/praca"
-  defp zone_path(:casa), do: ~p"/documentos"
-
-  defp confirm_body(%{kind: "publish-folder"}),
-    do: gettext("Os arquivos e as pastas dentro dela também ficarão visíveis para toda a comunidade.")
-
-  defp confirm_body(%{kind: "selection-delete"}),
-    do: gettext("Os itens vão para a lixeira. As pastas levam o que está dentro delas.")
-
-  defp confirm_body(%{kind: "file"}), do: gettext("O arquivo vai para a lixeira e some de vez depois de 30 dias.")
-
-  defp confirm_body(%{kind: "folder"}),
-    do: gettext("A pasta e o que tem dentro vão para a lixeira e somem de vez depois de 30 dias.")
-
-  defp confirm_body(_confirm), do: nil
-
-  defp confirm_kind(%{kind: "publish-folder"}), do: "confirm"
-  defp confirm_kind(_confirm), do: "destructive"
-
-  defp confirm_event(%{kind: "publish-folder"}), do: "confirm_zone"
-  defp confirm_event(%{kind: "selection-delete"}), do: "confirm_delete_selected"
-  defp confirm_event(_confirm), do: "confirm_delete"
-
-  defp confirm_label(%{kind: "publish-folder"}), do: gettext("Publicar tudo")
-  defp confirm_label(_confirm), do: nil
-
   @impl true
   def render(assigns) do
     ~H"""
@@ -1052,10 +752,6 @@ defmodule TainaWeb.FilesLive do
     </Layouts.service>
     """
   end
-
-  # Aba corrente do service_tab_bar: a zona (a aba é a própria rota).
-  defp zone_key(:praca), do: "praca"
-  defp zone_key(_casa), do: "casa"
 
   # Menu de ações da linha (actions_menu: sheet no mobile, popover no desktop,
   # spec 4.3). A ordem é a do spec 6.2; quais itens aparecem vem de
