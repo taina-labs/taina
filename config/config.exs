@@ -32,7 +32,7 @@ config :logger, :default_formatter,
     [:request_id, :path, :file_id, :reason, :errors, :bytes, :event_type, :event_id] ++
       [:blob_cid, :failed, :terminal_staging_cleaned, :orphan_files_cleaned, :cleanup_errors]
 
-# Use Jason for JSON parsing in Phoenix
+# Configure Phoenix to use the native JSON library
 config :phoenix, :json_library, JSON
 
 # Background jobs.
@@ -75,13 +75,13 @@ config :taina, TainaWeb.Endpoint,
 # UI pt-BR primeiro (RFC 002); outros idiomas entram como .po quando houver demanda.
 config :taina, TainaWeb.Gettext, default_locale: "pt_BR"
 
-# Backup desabilitado por padrão (a tarefa agendada vira no-op). O instalador /
-# admin liga via runtime (`BACKUP_ENABLED=true`, `BACKUP_DIR=...`).
+# Backup desabilitado por padrao (a tarefa agendada vira no-op). O instalador /
+# admin configura `backup_enabled` e o destino em `taina.conf`.
 config :taina, :backup, enabled: false
 
-# Verificação de atualização desligada por padrão (soberana, RFC_003 D6): a
-# caixa não conversa com a internet por conta própria. Quem opera liga via
-# runtime (`TAINA_UPDATE_CHECK=true`, ver Taina.Nhaman.Update).
+# Verificacao de atualizacao desligada por padrao (soberana, RFC_003 D6): a
+# caixa nao conversa com a internet por conta propria. Quem opera configura
+# `update_check` em `taina.conf` (ver Taina.Nhaman.Update).
 config :taina, :update_check, enabled: false
 
 config :taina,

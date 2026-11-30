@@ -9,7 +9,7 @@ defmodule Taina.Jaci do
   muta nada; upload, thumbnail e soft delete são do Ybira.
 
   Como todo context, recebe um scope (`Ypy.Scope`) e roda dentro de
-  `Repo.with_tekoa/2`. A paginação da grade segue a ordem de upload (rkey
+  `Repo.with_scope/2`. A paginação da grade segue a ordem de upload (rkey
   decrescente, o TID é ordenável por tempo); a linha do tempo ordena pela data
   efetiva da foto (`effective_at` de `ybira_files`, que o worker de renditions
   preenche com o EXIF, ou o instante do upload como fallback), exigindo um
@@ -32,7 +32,7 @@ defmodule Taina.Jaci do
   banco: a linha do total não depende de a página ter carregado tudo.
   """
   def count_media(%Scope{} = scope, opts \\ []) do
-    within_tekoa(scope, fn ->
+    Repo.with_scope(scope, fn ->
       base =
         scope
         |> readable_photos()
@@ -47,7 +47,7 @@ defmodule Taina.Jaci do
 
   @doc "A grade da galeria: fotos e videos legiveis, da mais recente para a mais antiga."
   def list_photos(%Scope{} = scope, opts \\ []) do
-    within_tekoa(scope, fn ->
+    Repo.with_scope(scope, fn ->
       query =
         scope
         |> readable_photos()
@@ -61,7 +61,7 @@ defmodule Taina.Jaci do
 
   @doc "A linha do tempo: as mesmas fotos, agrupadas pela data efetiva (EXIF ou upload)."
   def timeline(%Scope{} = scope, opts \\ []) do
-    within_tekoa(scope, fn ->
+    Repo.with_scope(scope, fn ->
       {rows, next_cursor} = fetch_timeline_page(scope, opts)
       {:ok, %{groups: Timeline.group_by_date(rows), next_cursor: next_cursor}}
     end)
@@ -195,6 +195,4 @@ defmodule Taina.Jaci do
   end
 
   # --- Grade: keyset por id (alinhado ao upload) ---
-
-  defp within_tekoa(%Scope{} = scope, cb), do: Repo.with_tekoa(scope.tekoa.public_id, cb)
 end

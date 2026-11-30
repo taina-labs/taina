@@ -50,8 +50,7 @@ defmodule Taina.Repo do
 
       # Uso com `with` para encadear operações
       iex> with {:ok, ava} <- Repo.fetch(Ava, ava_id),
-      ...>      {:ok, file} <- Repo.fetch(File, file_id),
-      ...>      :ok <- Auth.authorize(ava, :read, file) do
+      ...>      {:ok, file} <- Repo.fetch(File, file_id) do
       ...>   {:ok, file}
       ...> end
 
@@ -133,7 +132,7 @@ defmodule Taina.Repo do
   ## Exemplos
 
       # Listar arquivos de uma comunidade específica
-      iex> Repo.with_tekoa(tekoa.id, fn ->
+      iex> Repo.with_tekoa(tekoa.public_id, fn ->
       ...>   Repo.all(Ybira.File)
       ...> end)
       {:ok, [%File{}, %File{}]}  # Apenas arquivos da tekoa especificada
@@ -148,6 +147,14 @@ defmodule Taina.Repo do
   def with_tekoa(tekoa_public_id, cb) do
     with_tekoa_context(tekoa_public_id, fn -> transact(fn -> cb.() end) end)
   end
+
+  @doc """
+  Executes a callback within the Tekoa identified by a scope.
+  """
+  @type scope :: Ypy.Scope.t()
+
+  @spec with_scope(scope(), (-> term())) :: {:ok, term()} | {:error, term()}
+  def with_scope(%Ypy.Scope{} = scope, fun) when is_function(fun, 0), do: with_tekoa(scope.tekoa.public_id, fun)
 
   @doc """
   Executes a callback with the Tekoa query guard enabled, without opening a
