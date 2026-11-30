@@ -10,7 +10,7 @@ This is a web application written using the Phoenix web framework.
 
 Tekoá is a separate repository. Do not edit it as a side effect of app work.
 
-The 1.0.0 goal is to capture, store and recover files and photos: Flutter app on iOS/Android, one-way camera-roll mirror and encrypted off-site backup with equivalent recovery kits. E2E, bidirectional sync and delete propagation are out of scope.
+The 1.0.0 goal is the web-only Community Vault for capturing, storing and recovering community files and photos. Flutter `okena/` (including the one-way camera-roll mirror) and encrypted off-site backup with recovery kits are deferred to 1.1.0. E2E, bidirectional sync and delete propagation are out of scope.
 
 ## Stack and commands
 
@@ -28,6 +28,7 @@ The 1.0.0 goal is to capture, store and recover files and photos: Flutter app on
 ## Project guidelines
 
 - Use `mix precommit` alias when you are done with all changes and fix any pending issues.
+- Tests run against real SQLite/WAL, using explicit `@behaviour` seams rather than Mox mocks.
 - Existing external HTTP uses `:httpc`. Do not introduce Req, Finch, HTTPoison or Tesla without an explicit decision.
 
 <!-- usage-rules-start -->
@@ -177,11 +178,12 @@ This is the single most important rule and it applies to the frontend too.
 - **Every screen ships empty / error / permission states** — not just the happy
   path. `<.empty_state>` exists for this; use it.
 - All user-facing strings go through `gettext` / `ngettext`. **pt-BR first.**
-  **Tupi-Guarani names never appear in the end-user UI.** Ybira and Jaci are
-  internal subsystem names; the interface says "Documentos" and "Galeria". A
-  Tekoa is the community instance, carried by the community's own name, not
-  "Tekoa" on screen. Maracá (identity and access) surfaces as "Moradores". Keep
-  the Tupi names in code, tokens, board ids and the architecture.
+  **Tupi-Guarani names never appear in the end-user UI, except the product
+  brand "Tainá"**, used in setup, page titles, login, and brand marks.
+  Subsystem names (Ybira, Jaci, Maracá, Guará) and "Tekoa" stay internal. The interface says
+  "Documentos", "Galeria", and "Moradores". A Tekoa is the community instance,
+  carried by the community's own name, not "Tekoa" on screen. Keep the Tupi
+  names in code, tokens, board ids and the architecture.
 
 ### Motion & accessibility
 
@@ -209,10 +211,11 @@ These are build directives distilled from `community-ux-reviewer` — apply them
 - **LiveView / Raspberry Pi feasibility lens on every interaction.** Server-
   rendered, mobile-first, low client state. No offline-PWA assumptions, no heavy
   client-side state machines. Don't fight the architecture.
-- **Respect the scope cuts.** The 1.0.0 closes capture, storage and recovery:
-  the community's file + photo vault, Flutter clients, one-way camera-roll
-  mirror and encrypted off-site backup. Chat (Guará), E2E, bidirectional sync
-  and delete propagation are out. Never propose chat as the way to be "more
+- **Respect the scope cuts.** The 1.0.0 closes the web-only Community Vault
+  for community files and photos. Flutter clients in `okena/`, one-way
+  camera-roll mirroring, and encrypted off-site backup with recovery kits are
+  deferred to 1.1.0. Chat (Guará), E2E, bidirectional sync and delete
+  propagation are out. Never propose chat as the way to be "more
   communitarian"; find that value in files / photos / people / governance.
 
 ### Plain text: no AI-typography, no emoji
