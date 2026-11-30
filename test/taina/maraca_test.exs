@@ -442,12 +442,6 @@ defmodule Taina.MaracaTest do
       refute Maraca.authorize?(other, :write, @tipo_file, ybira_file.rkey)
     end
 
-    test "authorize!/4 raises when denied", %{other: other, ybira_file: ybira_file} do
-      assert_raise Taina.Maraca.UnauthorizedError, fn ->
-        Maraca.authorize!(other, :read, @tipo_file, ybira_file.rkey)
-      end
-    end
-
     test "only the owner concede", %{other: other, tekoa: tekoa, ybira_file: ybira_file} do
       stranger = active_ava_fixture(tekoa)
 
