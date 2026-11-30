@@ -36,6 +36,13 @@ defmodule TainaWeb.Router do
     plug :fetch_session
   end
 
+  pipeline :web_upload do
+    plug :fetch_session
+    plug :protect_from_forgery
+    plug :fetch_current_scope
+    plug :require_authenticated_json
+  end
+
   pipeline :browser do
     plug :accepts, ["html"]
     plug :fetch_session
@@ -54,6 +61,12 @@ defmodule TainaWeb.Router do
     pipe_through :api
 
     get "/health", HealthController, :show
+  end
+
+  scope "/", TainaWeb do
+    pipe_through :web_upload
+
+    post "/uploads", UploadController, :create
   end
 
   # Superficie v1 (RFC_005 secao 9). Fatia 1: a vertical minima do app

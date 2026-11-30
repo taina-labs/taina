@@ -6,6 +6,7 @@ defmodule TainaWeb.Auth do
 
   - `fetch_current_scope/2`, plug: assina `:current_scope` (um `Scope` ou `nil`).
   - `require_authenticated/2`, plug: barra requisições sem sessão.
+  - `require_authenticated_json/2`, plug: responde 401 JSON sem sessão.
   - `on_mount/4`, callbacks de LiveView (`:mount_current_scope`,
     `:require_authenticated`).
 
@@ -21,8 +22,8 @@ defmodule TainaWeb.Auth do
   # `redirect/2` e `put_flash/3` existem tanto em `Phoenix.Controller` (conn)
   # quanto em `Phoenix.LiveView` (socket). Importamos só o lado da conn e
   # qualificamos o lado do socket para não ficar ambíguo.
-  import Phoenix.Controller, only: [put_flash: 3, redirect: 2]
-  import Plug.Conn, only: [assign: 3, halt: 1, send_resp: 3]
+  import Phoenix.Controller, only: [json: 2, put_flash: 3, redirect: 2]
+  import Plug.Conn, only: [assign: 3, halt: 1, put_status: 2, send_resp: 3]
 
   alias Phoenix.Component
   alias Phoenix.LiveView
@@ -91,6 +92,21 @@ defmodule TainaWeb.Auth do
       conn
       |> put_flash(:error, "Você precisa entrar para acessar esta página.")
       |> redirect(to: @login_path)
+      |> halt()
+    end
+  end
+
+  @doc "Plug: requires a session and replies with a JSON 401 when it is missing."
+  def require_authenticated_json(conn, _opts) do
+    if conn.assigns[:current_scope] do
+      conn
+    else
+      conn
+      |> put_status(401)
+      |> json(%{
+        code: "not_authenticated",
+        message: "Sessão encerrada. Entre novamente para enviar arquivos."
+      })
       |> halt()
     end
   end
