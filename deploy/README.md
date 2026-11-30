@@ -33,7 +33,7 @@ docker compose stop taina
 docker compose up --detach --wait
 ```
 
-`taina.conf` é um arquivo de configuração restrito e sem segredos. No primeiro boot, o release cria seu segredo persistente no diretório de dados configurado e o inclui nos backups.
+`taina.conf` é um arquivo de configuração restrito e sem segredos. No primeiro boot, o release cria seu segredo persistente no diretório de dados configurado. Esse segredo não vai nos backups; ao restaurar em uma máquina nova, um novo segredo é gerado e os moradores fazem login novamente.
 
 ### Docker rootless
 
