@@ -68,7 +68,7 @@ defmodule TainaWeb.InviteFlowTest do
 
     # O hook Clipboard cai aqui em origem insegura (http://taina.local, sem
     # navigator.clipboard). Antes este evento derrubava a LiveView.
-    html = render_hook(lv, "copy-failed", %{})
+    html = render_hook(lv, "copy_failed", %{})
 
     assert html =~ "Selecione o link e copie com a mão."
   end

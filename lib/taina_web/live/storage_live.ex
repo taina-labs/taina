@@ -22,8 +22,7 @@ defmodule TainaWeb.StorageLive do
   alias Taina.Ybira
   alias TainaWeb.Disk
   alias TainaWeb.Layouts
-
-  @gigabyte 1024 * 1024 * 1024
+  alias TainaWeb.Quota
 
   @impl true
   def mount(_params, _session, socket) do
@@ -104,7 +103,7 @@ defmodule TainaWeb.StorageLive do
   # O teto do campo: o disco inteiro em GB (o board diz "de 1 a 256").
   defp disk_gb(%{disk_total_bytes: total}) do
     case total do
-      total when is_integer(total) and total > 0 -> div(total, @gigabyte)
+      total when is_integer(total) and total > 0 -> Quota.bytes_to_gb(total)
       _other -> nil
     end
   end
@@ -137,13 +136,15 @@ defmodule TainaWeb.StorageLive do
   # --- core puro: dados -> dados ---
 
   defp parse_gigabytes(gigabytes, disk_gb) when is_binary(gigabytes) do
-    case Integer.parse(gigabytes) do
-      {gigabytes, ""} when gigabytes > 0 ->
+    case Quota.gb_to_bytes(gigabytes) do
+      {:ok, bytes} ->
+        gigabytes = Quota.bytes_to_gb(bytes)
+
         if is_integer(disk_gb) and gigabytes > disk_gb,
           do: :error,
-          else: {:ok, gigabytes * @gigabyte}
+          else: {:ok, bytes}
 
-      _other ->
+      {:error, _message} ->
         :error
     end
   end
@@ -169,7 +170,7 @@ defmodule TainaWeb.StorageLive do
   defp quota_error(_disk_gb), do: gettext("Escreva um número inteiro de GB, sem vírgula.")
 
   # O valor do campo quando a folha abre: o limite de hoje, em GB.
-  defp quota_gb(%{quota_bytes: quota}) when is_integer(quota), do: max(div(quota, @gigabyte), 1)
+  defp quota_gb(%{quota_bytes: quota}) when is_integer(quota), do: max(Quota.bytes_to_gb(quota), 1)
   defp quota_gb(_stats), do: nil
 
   defp quota_help(disk_gb) when is_integer(disk_gb) do

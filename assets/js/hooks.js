@@ -50,7 +50,7 @@ const Clipboard = {
       if (!text) return;
       writeClipboard(text)
         .then(() => this.pushEvent("copied", {}))
-        .catch(() => this.pushEvent("copy-failed", {}));
+        .catch(() => this.pushEvent("copy_failed", {}));
     });
   },
 };
@@ -153,7 +153,7 @@ const VideoFallback = {
     this.report = () => {
       if (this.reported) return;
       this.reported = true;
-      this.pushEvent("video-preview-unavailable", {});
+       this.pushEvent("video_preview_unavailable", {});
     };
 
     this.el.addEventListener("error", this.report);
@@ -180,12 +180,12 @@ const Share = {
           // Outro erro cai no fallback de copiar o link.
           writeClipboard(url)
             .then(() => this.pushEvent("copied", {}))
-            .catch(() => this.pushEvent("copy-failed", {}));
+             .catch(() => this.pushEvent("copy_failed", {}));
         });
       } else {
         writeClipboard(url)
           .then(() => this.pushEvent("copied", {}))
-          .catch(() => this.pushEvent("copy-failed", {}));
+           .catch(() => this.pushEvent("copy_failed", {}));
       }
     });
   },
@@ -238,7 +238,7 @@ const DnD = {
       drop.classList.remove("is-drop");
       const target = drop.dataset.dropFolder;
       if (target !== dragged.id) {
-        this.pushEvent("move-item", { id: dragged.id, kind: dragged.kind, target });
+         this.pushEvent("move_item", { id: dragged.id, kind: dragged.kind, target });
       }
       clearDragState();
     });

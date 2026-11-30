@@ -79,8 +79,7 @@ defmodule TainaWeb.InviteLive do
   # (origem insegura, sem permissão), a saída é a mão: selecionar o link e
   # copiar por conta própria.
   # Clipboard reports this event name from the JavaScript hook.
-  # credo:disable-for-next-line OptimumCredo.Check.Readability.EventNameSnakeCase
-  def handle_event("copy-failed", _params, socket) do
+  def handle_event("copy_failed", _params, socket) do
     {:noreply,
      Phoenix.LiveView.put_flash(
        socket,

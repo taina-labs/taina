@@ -462,7 +462,7 @@ defmodule TainaWeb.TrashLive do
 
       <div :if={@next_cursor} id="trash-load-more" phx-viewport-bottom="load_more" class="list-row" aria-hidden="true">
         <span class="service-square service-square--neutral skeleton"></span>
-        <span class="skeleton flex-1" style="height: var(--space-4);"></span>
+        <span class="skeleton skeleton--line flex-1"></span>
       </div>
 
       <.error_card

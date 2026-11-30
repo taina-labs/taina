@@ -339,7 +339,7 @@ defmodule TainaWeb.FilesLive do
   defp move_command(%{kind: "selection"}, target), do: JS.push("move_selected", value: %{target: target || ""})
 
   defp move_command(%{kind: kind, id: id}, target),
-    do: JS.push("move-item", value: %{kind: kind, id: id, target: target || ""})
+    do: JS.push("move_item", value: %{kind: kind, id: id, target: target || ""})
 
   defp move_selected_items(scope, selection, target) do
     apply_selected_items(selection, fn
@@ -684,8 +684,7 @@ defmodule TainaWeb.FilesLive do
   # Mover por seletor (botões do modal) ou por arrastar-e-soltar (hook DnD): os
   # dois caem aqui. `target` vazio = raiz.
   # This event name is the contract with the JavaScript DnD hook in assets/js/hooks.js.
-  # credo:disable-for-next-line OptimumCredo.Check.Readability.EventNameSnakeCase
-  def handle_event("move-item", %{"kind" => kind, "id" => id} = params, socket) do
+  def handle_event("move_item", %{"kind" => kind, "id" => id} = params, socket) do
     target = normalize_target(params["target"])
 
     result =
@@ -961,7 +960,7 @@ defmodule TainaWeb.FilesLive do
 
       <div :if={@next_cursor} id="load-more" phx-viewport-bottom="load_more" class="list-row" aria-hidden="true">
         <span class="service-square service-square--neutral skeleton"></span>
-        <span class="skeleton flex-1" style="height: var(--space-4);"></span>
+        <span class="skeleton skeleton--line flex-1"></span>
       </div>
 
       <% {empty_title, empty_body} = empty_copy(@zona, @folder, @current_scope) %>

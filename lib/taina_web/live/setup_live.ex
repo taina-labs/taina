@@ -27,8 +27,8 @@ defmodule TainaWeb.SetupLive do
   alias Taina.Maraca
   alias TainaWeb.Disk
   alias TainaWeb.Layouts
+  alias TainaWeb.Quota
 
-  @gigabyte 1024 * 1024 * 1024
   @username_key "username"
 
   @impl true
@@ -142,13 +142,6 @@ defmodule TainaWeb.SetupLive do
     end
   end
 
-  defp exceeds_disk?(_quota_gb, nil), do: false
-
-  defp exceeds_disk?(quota_gb, disk_size_bytes) do
-    {gb, ""} = Integer.parse(quota_gb)
-    gb * @gigabyte > disk_size_bytes
-  end
-
   # Espaço livre no volume do storage, melhor esforço (`df` POSIX). Falhou?
   # O número simplesmente não aparece: é conforto, não requisito.
   # O espaço livre do disco para o passo 1: a mesma leitura da interface
@@ -216,13 +209,6 @@ defmodule TainaWeb.SetupLive do
     end
   end
 
-  defp positive_integer?(value) do
-    case Integer.parse(value) do
-      {n, ""} -> n > 0
-      _other -> false
-    end
-  end
-
   # Formulário mínimo só para o rádio do limite: `to_form` com o valor atual
   # faz o `radio_card` refletir a escolha (o `used_input?` vê o param).
   defp quota_form(data) do
@@ -256,24 +242,6 @@ defmodule TainaWeb.SetupLive do
     |> Map.merge(validate_step(3, data, disk_size_bytes))
   end
 
-  defp validate_quota(%{"storage_quota" => "limite"} = data, disk_size_bytes) do
-    quota_gb = data["quota_gb"] || ""
-
-    cond do
-      not positive_integer?(quota_gb) ->
-        %{"quota_gb" => gettext("O limite precisa ser um número de GB maior que zero.")}
-
-      exceeds_disk?(quota_gb, disk_size_bytes) ->
-        disk_gb = div(disk_size_bytes, @gigabyte)
-        %{"quota_gb" => gettext("O disco tem %{gb} GB. Escolha um limite menor.", gb: disk_gb)}
-
-      true ->
-        %{}
-    end
-  end
-
-  defp validate_quota(_data, _disk_size_bytes), do: %{}
-
   defp validate_step(1, data, _disk_size_bytes) do
     %{}
     |> maybe_validate_presence(data, "community_name", gettext("dê um nome à comunidade"))
@@ -288,7 +256,7 @@ defmodule TainaWeb.SetupLive do
   end
 
   # A escolha exige GB inteiro e positivo, sem ultrapassar o disco disponível.
-  defp validate_step(3, data, disk_size_bytes), do: validate_quota(data, disk_size_bytes)
+  defp validate_step(3, data, disk_size_bytes), do: Quota.validate_quota(data, disk_size_bytes)
 
   defp validate_step(_step, _data, _disk_size_bytes), do: %{}
 

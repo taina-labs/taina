@@ -53,8 +53,7 @@ defmodule TainaWeb.TrashPreviewLive do
   end
 
   # This event name is the contract with the JavaScript video fallback hook.
-  # credo:disable-for-next-line OptimumCredo.Check.Readability.EventNameSnakeCase
-  def handle_event("video-preview-unavailable", _params, socket) do
+  def handle_event("video_preview_unavailable", _params, socket) do
     {:noreply, assign(socket, :video_preview_unavailable, true)}
   end
 

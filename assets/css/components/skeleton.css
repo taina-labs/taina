@@ -8,6 +8,10 @@
   border-radius: var(--radius-md);
 }
 
+.skeleton--line {
+  height: var(--space-4);
+}
+
 /* formas: cada kind tem um container de unidades e peças de "osso branco".
    O container herda o pulso do .skeleton; o fundo da peça é quem aparece. */
 .skeleton--list-row,

@@ -465,7 +465,7 @@ defmodule TainaWeb.FilesLiveTest do
       |> render_click()
 
       lv
-      |> element(~s(button[phx-click*="move-item"][phx-click*="#{destino.rkey}"]))
+      |> element(~s(button[phx-click*="move_item"][phx-click*="#{destino.rkey}"]))
       |> render_click()
 
       assert render(lv) =~ "Movido."
@@ -487,7 +487,7 @@ defmodule TainaWeb.FilesLiveTest do
       assert has_element?(lv, "#move-modal .move-tree--nested .move-tree__node > .list-row", "Atas")
 
       lv
-      |> element(~s(button[phx-click*="move-item"][phx-click*="#{child.rkey}"]))
+      |> element(~s(button[phx-click*="move_item"][phx-click*="#{child.rkey}"]))
       |> render_click()
 
       assert {:ok, %{files: [moved]}} = Ybira.list_folder_contents(scope, child.rkey)
