@@ -10,3 +10,20 @@
 ## Enable deployment without epmd
 ## (requires changing both vm.args and remote.vm.args)
 ##-start_epmd false -erl_epmd_port 6789
+
+## Taina low-RAM tuning for Pi, N100, and small single-box deployments.
++stbt db
++SDio 4
++sss 64
++sssdio 24
++sssdcpu 24
+-env ERL_FULLSWEEP_AFTER 20
+
+## Optional allocator tuning: measure RSS before and after enabling. These
+## settings reduce carrier retention, but their benefit depends on workload.
+#+MBas aoff
+#+MHas aoff
+#+MBlmbcs 512
+#+MHlmbcs 512
+#+MBacul 40
+#+MHacul 40
