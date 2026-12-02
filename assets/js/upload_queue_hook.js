@@ -1,356 +1,311 @@
 import {
   activatePending,
-  createQueue,
-  enqueue,
-  cancelPending,
-  pendingSnapshot,
-  settle,
-  snapshotItem,
+  cancelItem,
+  clearFailed,
+  createUploadQueue,
+  dismissFailed,
+  enqueueFiles,
+  queueSnapshot,
+  settleActive,
+  updateProgress,
 } from "./upload_queue.js";
 
-const terminalOutcomes = new Set(["complete", "consumed", "failed", "cancelled"]);
-const releaseEventName = "upload-queue:release";
-
-// Integration contract:
-// - Put this hook on the element containing all native file inputs.
-// - Mark each native input with data-upload-queue-input="stable-key". The
-//   optional data-upload-queue-input-selector on the hook element overrides
-//   the default [data-upload-queue-input] selector.
-// - Set data-upload-queue-max-concurrent on the hook element.
-// - The hook sends upload-queue:item with queue_id, input_key,
-//   destination_folder, relative_path, client_name, and client_size before it
-//   dispatches one public input event for that file. The server should retain
-//   that metadata in per-input order and correlate it with the next native
-//   upload entry for that input. queue_id, not the filename, is the identity.
-// - After queue changes, upload_queue_pending reports pending item snapshots
-//   with a monotonically increasing revision. The server may send
-//   upload_queue_cancel with a queue_id to cancel a pending or active item.
-// - Keep each reserved/active queue_id in the hook element's
-//   data-upload-queue-active-ids attribute until its native entry is consumed.
-//   The value is a whitespace- or comma-separated list. Removing an observed
-//   id frees its slot. Alternatively, configure
-//   data-upload-queue-entry-selector to select entry elements carrying
-//   data-upload-queue-id and optional data-upload-queue-status. Each id must
-//   appear at least once so a later disappearance can be distinguished from a
-//   not-yet-accepted selection.
-// - For an explicit error or cancellation, either render a terminal status
-//   ("failed", "cancelled", "complete", or "consumed") on the selected entry,
-//   or dispatch upload-queue:release on the hook element with
-//   {detail: {id: queue_id, outcome: "failed" | "cancelled"}}.
-//
-// Native input/change/drop events are intercepted in capture phase. Only
-// synthetic input events created here are allowed through to LiveView.
-export const UploadQueueHook = {
-  mounted() {
-    const maxConcurrent = Number(this.el.dataset.uploadQueueMaxConcurrent) || 1;
-    this.queue = createQueue(maxConcurrent);
-    this.inputSelector =
-      this.el.dataset.uploadQueueInputSelector || "[data-upload-queue-input]";
-    this.entrySelector = this.el.dataset.uploadQueueEntrySelector || null;
-    this.syntheticEvents = new WeakSet();
-    this.reportedIds = new Set();
-    this.dispatchChain = Promise.resolve();
-    this.pendingRevision = 0;
-
-    this.onInput = (event) => this.captureInput(event);
-    this.onDrop = (event) => this.captureDrop(event);
-    this.onRelease = (event) => this.release(event.detail);
-    this.onPageLoadingStart = (event) => {
-      if (event.detail?.kind === "redirect") this.setManagerVisibility(false);
-    };
-
-    this.el.addEventListener("input", this.onInput, true);
-    this.el.addEventListener("change", this.onInput, true);
-    this.el.addEventListener("drop", this.onDrop, true);
-    this.el.addEventListener(releaseEventName, this.onRelease);
-    window.addEventListener("phx:page-loading-start", this.onPageLoadingStart);
-    this.cancelHandleRef = this.handleEvent("upload_queue_cancel", ({queue_id}) => {
-      this.cancelQueueItem(queue_id);
-    });
-    this.visibilityHandleRef = this.handleEvent(
-      "upload_manager_visibility",
-      ({visible}) => this.setManagerVisibility(visible),
-    );
-
-    if (typeof MutationObserver !== "undefined") {
-      this.observer = new MutationObserver(() => this.reconcile());
-      this.observer.observe(this.el, {
-        attributes: true,
-        childList: true,
-        subtree: true,
-      });
-    }
-  },
-
-  updated() {
-    this.reconcile();
-  },
-
-  destroyed() {
-    this.el.removeEventListener("input", this.onInput, true);
-    this.el.removeEventListener("change", this.onInput, true);
-    this.el.removeEventListener("drop", this.onDrop, true);
-    this.el.removeEventListener(releaseEventName, this.onRelease);
-    window.removeEventListener("phx:page-loading-start", this.onPageLoadingStart);
-    this.removeHandleEvent(this.cancelHandleRef);
-    this.removeHandleEvent(this.visibilityHandleRef);
-    this.observer?.disconnect();
-  },
-
-  captureInput(event) {
-    if (this.syntheticEvents.has(event)) return;
-
-    const input = event.target;
-    if (!this.isQueueInput(input)) return;
-
-    const files = Array.from(input.files || []);
-    if (files.length === 0) return;
-
-    event.preventDefault();
-    event.stopImmediatePropagation();
-
-    this.queueFiles(input, files);
-    this.replaceFiles(input, []);
-  },
-
-  captureDrop(event) {
-    const files = Array.from(event.dataTransfer?.files || []);
-    if (files.length === 0) return;
-
-    const dropTarget = event.target?.closest?.("[phx-drop-target]");
-    const targetId = dropTarget?.getAttribute("phx-drop-target");
-    const input = targetId
-      ? this.inputs().find((candidate) => candidate.id === targetId)
-      : null;
-    if (!input) return;
-
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    this.queueFiles(input, files);
-  },
-
-  queueFiles(input, files) {
-    const inputKey = this.inputKey(input);
-    if (!inputKey) return;
-
-    const destinationFolder = this.destinationFolder(input);
-    const items = files.map((file) =>
-      snapshotItem({
-        id: this.newId(),
-        inputKey,
-        file,
-        destinationFolder,
-      }),
-    );
-
-    this.queue = enqueue(this.queue, items);
-    this.pump();
-  },
-
-  pump() {
-    const transition = activatePending(this.queue);
-    this.queue = transition.queue;
-    this.reportPending();
-
-    for (const item of transition.activated) {
-      this.dispatchChain = this.dispatchChain
-        .then(() => this.forward(item))
-        .catch(() => this.release({ id: item.id, outcome: "failed" }));
-    }
-  },
-
-  async forward(item) {
-    if (!this.isActive(item.id)) return;
-
-    try {
-      await this.pushEvent(this.el.dataset.uploadQueueEvent || "upload-queue:item", {
-        queue_id: item.id,
-        input_key: item.inputKey,
-        destination_folder: item.destinationFolder,
-        relative_path: item.relativePath,
-        client_name: item.metadata.name,
-        client_size: item.metadata.size,
-      });
-    } catch {
-      this.release({ id: item.id, outcome: "failed" });
-      return;
-    }
-
-    if (!this.isActive(item.id)) return;
-
-    const input = this.inputs().find((candidate) => this.inputKey(candidate) === item.inputKey);
-    if (!input || !this.replaceFiles(input, [item.file])) {
-      this.release({ id: item.id, outcome: "failed" });
-      return;
-    }
-
-    const event = new Event("input", { bubbles: true });
-    this.syntheticEvents.add(event);
-    input.dispatchEvent(event);
-  },
-
-  release(detail) {
-    if (!detail?.id) return;
-    const outcome = terminalOutcomes.has(detail.outcome) ? detail.outcome : "failed";
-    const transition = settle(this.queue, detail.id, outcome);
-    if (!transition.released) return;
-
-    this.queue = transition.queue;
-    this.reportedIds.delete(detail.id);
-    this.pump();
-  },
-
-  cancelQueueItem(id) {
-    if (!id) return;
-
-    const pending = cancelPending(this.queue, id);
-    if (pending.cancelled) {
-      this.queue = pending.queue;
-      this.pump();
-      return;
-    }
-
-    const active = settle(this.queue, id, "cancelled");
-    if (!active.released) return;
-
-    this.queue = active.queue;
-    this.reportedIds.delete(id);
-    this.pump();
-  },
-
-  reportPending() {
-    const event = this.el.dataset.uploadQueuePendingEvent || "upload_queue_pending";
-    const revision = ++this.pendingRevision;
-    this.pushEvent(event, { revision, items: pendingSnapshot(this.queue) }).catch(() => {});
-  },
-
-  setManagerVisibility(visible) {
-    if (typeof visible !== "boolean") return;
-
-    const container = this.el.closest("#upload-manager");
-    if (!container) return;
-
-    const hidden = !visible;
-    container.hidden = hidden;
-    container.inert = hidden;
-    container.setAttribute("aria-hidden", String(hidden));
-    container.style.display = hidden ? "none" : "";
-  },
-
-  reconcile() {
-    const reports = this.readReports();
-    if (!reports) return;
-
-    for (const id of reports.ids) this.reportedIds.add(id);
-
-    for (const item of [...this.queue.active]) {
-      const status = reports.statuses.get(item.id);
-      if (terminalOutcomes.has(status)) {
-        this.release({ id: item.id, outcome: status });
-      } else if (this.reportedIds.has(item.id) && !reports.ids.has(item.id)) {
-        this.release({ id: item.id, outcome: "consumed" });
-      }
-    }
-  },
-
-  readReports() {
-    if (this.entrySelector) {
-      let entries;
-      try {
-        entries = this.el.querySelectorAll(this.entrySelector);
-      } catch {
-        return null;
-      }
-
-      const ids = new Set();
-      const statuses = new Map();
-      for (const entry of entries) {
-        const id = entry.dataset.uploadQueueId;
-        if (!id) continue;
-        ids.add(id);
-        statuses.set(id, entry.dataset.uploadQueueStatus || "active");
-      }
-      return { ids, statuses };
-    }
-
-    if (!this.el.hasAttribute("data-upload-queue-active-ids")) return null;
-
-    const ids = new Set(
-      this.el
-        .getAttribute("data-upload-queue-active-ids")
-        .split(/[,\s]+/)
-        .filter(Boolean),
-    );
-    return { ids, statuses: new Map() };
-  },
-
-  inputs() {
-    try {
-      return Array.from(this.el.querySelectorAll(this.inputSelector)).filter((input) =>
-        this.isFileInput(input),
-      );
-    } catch {
-      return [];
-    }
-  },
-
-  isQueueInput(input) {
-    return this.isFileInput(input) && this.inputs().includes(input);
-  },
-
-  isFileInput(input) {
-    return (
-      typeof HTMLInputElement !== "undefined" &&
-      input instanceof HTMLInputElement &&
-      input.type === "file"
-    );
-  },
-
-  inputKey(input) {
-    return input.dataset.uploadQueueInput || input.id || null;
-  },
-
-  destinationFolder(input) {
-    if (input.hasAttribute("data-upload-queue-folder")) {
-      return input.dataset.uploadQueueFolder || null;
-    }
-    return this.el.dataset.uploadQueueFolder || null;
-  },
-
-  replaceFiles(input, files) {
-    if (typeof DataTransfer === "undefined") return false;
-
-    try {
-      const transfer = new DataTransfer();
-      for (const file of files) transfer.items.add(file);
-      input.files = transfer.files;
-      return true;
-    } catch {
-      return false;
-    }
-  },
-
-  newId() {
-    const crypto = globalThis.crypto;
-    if (crypto?.randomUUID) return crypto.randomUUID();
-    if (!crypto?.getRandomValues) throw new Error("secure UUID generation is unavailable");
-
-    const bytes = crypto.getRandomValues(new Uint8Array(16));
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0"));
-    return [
-      hex.slice(0, 4).join(""),
-      hex.slice(4, 6).join(""),
-      hex.slice(6, 8).join(""),
-      hex.slice(8, 10).join(""),
-      hex.slice(10, 16).join(""),
-    ].join("-");
-  },
-
-  isActive(id) {
-    return this.queue.active.some((item) => item.id === id);
-  },
+const networkError = {
+  status: "failed",
+  code: "network_error",
+  message: "Falha de conexão durante o envio. Tente novamente.",
 };
+const fallbackUploadError = "Não foi possível enviar este arquivo. Tente novamente.";
+const progressInterval = 150;
 
-export default UploadQueueHook;
+function positiveInteger(value, fallback = 0) {
+  const number = Number(value);
+  return Number.isInteger(number) && number > 0 ? number : fallback;
+}
+
+function responseError(xhr) {
+  let payload = null;
+
+  try {
+    payload = JSON.parse(xhr.responseText || "");
+  } catch {
+    payload = null;
+  }
+
+  return {
+    status: "failed",
+    code: typeof payload?.code === "string" ? payload.code : "upload_failed",
+    message:
+      typeof payload?.message === "string" && payload.message.length > 0
+        ? payload.message
+        : fallbackUploadError,
+  };
+}
+
+export function createUploadQueueHook({
+  createXhr = () => new XMLHttpRequest(),
+  now = () => Date.now(),
+} = {}) {
+  return {
+    mounted() {
+      const maxConcurrent = positiveInteger(this.el.dataset.maxConcurrent, 3);
+      this.queue = createUploadQueue({ maxConcurrent });
+      this.uploadUrl = this.el.dataset.uploadUrl || "/uploads";
+      this.folderRkey = this.el.dataset.folderRkey || "";
+      this.maxFileSize = positiveInteger(this.el.dataset.maxFileSize, 0);
+      this.xhrs = new Map();
+      this._destroyed = false;
+      this._progressTimer = null;
+      this._lastProgressPushAt = Number.NEGATIVE_INFINITY;
+      this.dropzone = this.el.querySelector("[data-upload-dropzone]");
+
+      this.onChange = (event) => {
+        const input = event.target;
+        if (!input?.matches?.('input[type="file"][data-upload-queue-input]')) return;
+
+        const files = Array.from(input.files || []);
+        this.queueFiles(files);
+        input.value = "";
+      };
+      this.el.addEventListener("change", this.onChange);
+
+      if (this.dropzone) {
+        this.onDragEnter = (event) => this.setDragging(event, true);
+        this.onDragOver = (event) => this.setDragging(event, true);
+        this.onDragLeave = (event) => {
+          if (this.dropzone.contains(event.relatedTarget)) return;
+          this.setDragging(event, false);
+        };
+        this.onDrop = (event) => {
+          event.preventDefault();
+          this.dropzone.classList.remove("dropzone--drag");
+          this.queueFiles(Array.from(event.dataTransfer?.files || []));
+        };
+
+        this.dropzone.addEventListener("dragenter", this.onDragEnter);
+        this.dropzone.addEventListener("dragover", this.onDragOver);
+        this.dropzone.addEventListener("dragleave", this.onDragLeave);
+        this.dropzone.addEventListener("drop", this.onDrop);
+      }
+
+      this.cancelHandleRef = this.handleEvent("upload_queue_cancel", ({ id }) => {
+        this.cancelQueueItem(id);
+      });
+      this.dismissHandleRef = this.handleEvent(
+        "upload_queue_dismiss_failed",
+        ({ id }) => {
+          this.queue = dismissFailed(this.queue, id);
+          this.pushState();
+        },
+      );
+      this.clearHandleRef = this.handleEvent("upload_queue_clear_failed", () => {
+        this.queue = clearFailed(this.queue);
+        this.pushState();
+      });
+      this.visibilityHandleRef = this.handleEvent(
+        "upload_manager_visibility",
+        (payload) => {
+          if (Object.hasOwn(payload, "folder_rkey")) {
+            this.folderRkey = payload.folder_rkey || "";
+          }
+        },
+      );
+    },
+
+    reconnected() {
+      this.pushState();
+    },
+
+    destroyed() {
+      this._destroyed = true;
+      clearTimeout(this._progressTimer);
+      this._progressTimer = null;
+
+      this.el.removeEventListener("change", this.onChange);
+      if (this.dropzone) {
+        this.dropzone.removeEventListener("dragenter", this.onDragEnter);
+        this.dropzone.removeEventListener("dragover", this.onDragOver);
+        this.dropzone.removeEventListener("dragleave", this.onDragLeave);
+        this.dropzone.removeEventListener("drop", this.onDrop);
+        this.dropzone.classList.remove("dropzone--drag");
+      }
+
+      this.removeHandleEvent(this.cancelHandleRef);
+      this.removeHandleEvent(this.dismissHandleRef);
+      this.removeHandleEvent(this.clearHandleRef);
+      this.removeHandleEvent(this.visibilityHandleRef);
+
+      for (const xhr of this.xhrs.values()) {
+        try {
+          xhr.abort();
+        } catch {
+          continue;
+        }
+      }
+      this.xhrs.clear();
+    },
+
+    setDragging(event, dragging) {
+      event.preventDefault();
+      this.dropzone.classList.toggle("dropzone--drag", dragging);
+    },
+
+    queueFiles(files) {
+      if (files.length === 0 || this._destroyed) return;
+
+      const entries = files.map((file) => ({
+        file,
+        name: file.name,
+        size: file.size,
+        folderRkey: this.folderRkey,
+        relativePath: file.webkitRelativePath || "",
+      }));
+
+      this.queue = enqueueFiles(this.queue, entries);
+      this.startAvailable();
+      this.pushState();
+    },
+
+    startAvailable() {
+      while (!this._destroyed) {
+        const transition = activatePending(this.queue);
+        this.queue = transition.queue;
+        if (transition.started.length === 0) return;
+
+        let slotReleased = false;
+        for (const item of transition.started) {
+          if (this.maxFileSize > 0 && item.size > this.maxFileSize) {
+            this.queue = settleActive(this.queue, item.id, {
+              status: "failed",
+              code: "blob_too_large",
+              message: "Este arquivo passou do tamanho máximo permitido.",
+            });
+            slotReleased = true;
+            continue;
+          }
+
+          try {
+            this.startUpload(item);
+          } catch {
+            this.queue = settleActive(this.queue, item.id, networkError);
+            slotReleased = true;
+          }
+        }
+
+        if (!slotReleased) return;
+      }
+    },
+
+    startUpload(item) {
+      const xhr = createXhr();
+      const formData = new FormData();
+      const relativePath = item.relativePath || item.file.webkitRelativePath || "";
+
+      formData.append("file", item.file, item.name);
+      if (item.folderRkey) formData.append("folder_rkey", item.folderRkey);
+      if (relativePath) formData.append("relative_path", relativePath);
+
+      xhr.open("POST", this.uploadUrl);
+      const csrfToken = globalThis.document
+        ?.querySelector("meta[name='csrf-token']")
+        ?.getAttribute("content");
+      if (csrfToken) xhr.setRequestHeader("x-csrf-token", csrfToken);
+      xhr.setRequestHeader("accept", "application/json");
+
+      this.xhrs.set(item.id, xhr);
+      xhr.upload.onprogress = (event) => {
+        if (this._destroyed || !this.queue.active.some(({ id }) => id === item.id)) {
+          return;
+        }
+
+        const total = event.total > 0 ? event.total : item.size;
+        this.queue = updateProgress(this.queue, item.id, event.loaded, total);
+        this.scheduleProgressPush();
+      };
+      xhr.onload = () => {
+        const outcome =
+          xhr.status >= 200 && xhr.status < 300
+            ? { status: "complete" }
+            : responseError(xhr);
+        this.finishUpload(item.id, xhr, outcome);
+      };
+      xhr.onerror = () => this.finishUpload(item.id, xhr, networkError);
+      xhr.ontimeout = () => this.finishUpload(item.id, xhr, networkError);
+      xhr.onabort = () =>
+        this.finishUpload(item.id, xhr, { status: "cancelled" });
+
+      try {
+        xhr.send(formData);
+      } catch (error) {
+        if (this.xhrs.get(item.id) === xhr) this.xhrs.delete(item.id);
+        throw error;
+      }
+    },
+
+    finishUpload(id, xhr, outcome) {
+      if (this._destroyed || this.xhrs.get(id) !== xhr) return;
+
+      this.xhrs.delete(id);
+      clearTimeout(this._progressTimer);
+      this._progressTimer = null;
+      this.queue = settleActive(this.queue, id, outcome);
+      this.startAvailable();
+      this.pushState();
+    },
+
+    scheduleProgressPush() {
+      if (this._destroyed) return;
+
+      const currentTime = now();
+      const elapsed = currentTime - this._lastProgressPushAt;
+      if (elapsed >= progressInterval) {
+        this._lastProgressPushAt = currentTime;
+        this.pushState();
+        return;
+      }
+
+      if (this._progressTimer !== null) return;
+      this._progressTimer = setTimeout(() => {
+        this._progressTimer = null;
+        if (this._destroyed) return;
+        this._lastProgressPushAt = now();
+        this.pushState();
+      }, Math.max(0, progressInterval - elapsed));
+    },
+
+    pushState() {
+      if (this._destroyed) return;
+
+      try {
+        const result = this.pushEvent("upload_queue_state", queueSnapshot(this.queue));
+        result?.catch?.(() => {});
+      } catch {
+        return;
+      }
+    },
+
+    cancelQueueItem(id) {
+      if (!id || this._destroyed) return;
+
+      const transition = cancelItem(this.queue, id);
+      if (transition.queue === this.queue) return;
+
+      this.queue = transition.queue;
+      if (transition.abortedActiveId) {
+        const xhr = this.xhrs.get(transition.abortedActiveId);
+        if (xhr) {
+          try {
+            xhr.abort();
+          } catch {
+            this.xhrs.delete(transition.abortedActiveId);
+          }
+        }
+      }
+
+      this.startAvailable();
+      this.pushState();
+    },
+  };
+}
+
+export default createUploadQueueHook();

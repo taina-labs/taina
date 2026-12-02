@@ -1,117 +1,157 @@
-const outcomes = new Set(["complete", "consumed", "failed", "cancelled"]);
-
-export function createQueue(maxConcurrent = 1) {
+export function createUploadQueue({ maxConcurrent = 3 } = {}) {
   if (!Number.isInteger(maxConcurrent) || maxConcurrent < 1) {
     throw new RangeError("maxConcurrent must be a positive integer");
   }
 
   return {
     maxConcurrent,
+    nextId: 1,
     pending: [],
     active: [],
+    failed: [],
   };
 }
 
-// Keep the File reference, but snapshot only the metadata needed after the
-// user's route or selection changes. File contents are never read.
-export function snapshotItem({ id, inputKey, file, destinationFolder = null }) {
-  if (!id || !inputKey || !file) {
-    throw new TypeError("id, inputKey, and file are required");
+export function enqueueFiles(queue, entries) {
+  const pending = [...queue.pending];
+  let nextId = queue.nextId;
+
+  for (const entry of entries) {
+    const file = entry.file;
+    const item = {
+      id: `upload-${nextId}`,
+      file,
+      name: entry.name ?? file.name,
+      size: entry.size ?? file.size,
+      folderRkey: entry.folderRkey ?? "",
+      relativePath: entry.relativePath ?? file.webkitRelativePath ?? "",
+    };
+
+    pending.push(item);
+    nextId += 1;
   }
 
-  return {
-    id,
-    inputKey,
-    file,
-    destinationFolder,
-    relativePath: file.webkitRelativePath || file.name,
-    metadata: {
-      name: file.name,
-      size: file.size,
-      type: file.type,
-      lastModified: file.lastModified,
-    },
-  };
-}
-
-export function enqueue(queue, items) {
-  const knownIds = new Set([
-    ...queue.pending.map((item) => item.id),
-    ...queue.active.map((item) => item.id),
-  ]);
-  const added = [];
-
-  for (const item of items) {
-    if (!item?.id) throw new TypeError("queued items must have an id");
-    if (knownIds.has(item.id)) continue;
-    knownIds.add(item.id);
-    added.push(item);
-  }
-
-  return {
-    ...queue,
-    pending: [...queue.pending, ...added],
-  };
+  return { ...queue, nextId, pending };
 }
 
 export function activatePending(queue) {
   const available = Math.max(0, queue.maxConcurrent - queue.active.length);
-  const activated = queue.pending.slice(0, available);
-
-  if (activated.length === 0) return { queue, activated };
-
-  return {
-    queue: {
-      ...queue,
-      pending: queue.pending.slice(activated.length),
-      active: [...queue.active, ...activated],
-    },
-    activated,
-  };
-}
-
-export function pendingSnapshot(queue) {
-  return queue.pending.map((item) => ({
-    queue_id: item.id,
-    input_key: item.inputKey,
-    name: item.metadata.name,
-    size: item.metadata.size,
-    destination_folder: item.destinationFolder,
-    relative_path: item.relativePath,
+  const promoted = queue.pending.slice(0, available);
+  const started = promoted.map((item) => ({
+    ...item,
+    loaded: 0,
+    total: item.size,
+    percent: 0,
   }));
-}
 
-export function cancelPending(queue, id) {
-  const cancelled = queue.pending.find((item) => item.id === id);
-  if (!cancelled) return { queue, cancelled: null };
+  if (started.length === 0) return { queue, started };
 
   return {
     queue: {
       ...queue,
-      pending: queue.pending.filter((item) => item.id !== id),
+      pending: queue.pending.slice(started.length),
+      active: [...queue.active, ...started],
     },
-    cancelled,
+    started,
   };
 }
 
-export function settle(queue, id, outcome = "complete") {
-  if (!outcomes.has(outcome)) {
-    throw new TypeError(`unsupported queue outcome: ${outcome}`);
+export function updateProgress(queue, id, loaded, total) {
+  const active = queue.active.map((item) => {
+    if (item.id !== id) return item;
+
+    const percent =
+      total > 0 ? Math.min(100, Math.max(0, (loaded / total) * 100)) : 0;
+    return { ...item, loaded, total, percent };
+  });
+
+  if (active.every((item, index) => item === queue.active[index])) return queue;
+  return { ...queue, active };
+}
+
+export function settleActive(queue, id, outcome) {
+  const item = queue.active.find((activeItem) => activeItem.id === id);
+  if (!item) return queue;
+
+  const active = queue.active.filter((activeItem) => activeItem.id !== id);
+  if (outcome.status === "complete" || outcome.status === "cancelled") {
+    return { ...queue, active };
   }
 
-  const activeItem = queue.active.find((item) => item.id === id);
-  const pendingItem = queue.pending.find((item) => item.id === id);
-  const released = activeItem || pendingItem;
+  if (outcome.status !== "failed") {
+    throw new TypeError(`unsupported queue outcome: ${outcome.status}`);
+  }
 
-  if (!released) return { queue, released: null, outcome };
+  const failed = [
+    ...queue.failed,
+    {
+      id: item.id,
+      name: item.name,
+      size: item.size,
+      code: outcome.code,
+      message: outcome.message,
+    },
+  ].slice(-20);
+
+  return { ...queue, active, failed };
+}
+
+export function cancelItem(queue, id) {
+  if (queue.pending.some((item) => item.id === id)) {
+    return {
+      queue: {
+        ...queue,
+        pending: queue.pending.filter((item) => item.id !== id),
+      },
+      abortedActiveId: null,
+    };
+  }
+
+  if (queue.active.some((item) => item.id === id)) {
+    return {
+      queue: {
+        ...queue,
+        active: queue.active.filter((item) => item.id !== id),
+      },
+      abortedActiveId: id,
+    };
+  }
+
+  return { queue, abortedActiveId: null };
+}
+
+export function dismissFailed(queue, id) {
+  return {
+    ...queue,
+    failed: queue.failed.filter((item) => item.id !== id),
+  };
+}
+
+export function clearFailed(queue) {
+  return { ...queue, failed: [] };
+}
+
+export function queueSnapshot(queue) {
+  const active = queue.active.map(({ id, name, size, loaded, total, percent }) => ({
+    id,
+    name,
+    size,
+    loaded,
+    total,
+    percent,
+  }));
+  const pending = queue.pending.map(({ id, name, size }) => ({ id, name, size }));
+  const failed = queue.failed.map(({ id, name, code, message }) => ({
+    id,
+    name,
+    code,
+    message,
+  }));
 
   return {
-    queue: {
-      ...queue,
-      pending: queue.pending.filter((item) => item.id !== id),
-      active: queue.active.filter((item) => item.id !== id),
-    },
-    released,
-    outcome,
+    active,
+    pending,
+    failed,
+    quota_error: failed.some(({ code }) => code === "storage_quota_exceeded"),
   };
 }
