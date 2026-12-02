@@ -53,21 +53,13 @@ defmodule TainaWeb.Layouts do
       "route_context" => %{
         "folder_rkey" => Map.get(route_context, :folder_rkey),
         "return_to" => Map.get(route_context, :return_to)
-      }
+      },
+      "visible?" => Map.has_key?(assigns, :upload_route_context)
     }
   end
 
   @doc false
-  def upload_manager_container(view) do
-    hidden? = view != TainaWeb.UploadLive
-
-    [
-      {:"aria-hidden", to_string(hidden?)},
-      {:class, "upload-manager"},
-      {:hidden, hidden?},
-      {:inert, hidden?}
-    ]
-  end
+  def upload_manager_container(_view), do: [class: "upload-manager-host"]
 
   @doc false
   def upload_manager_topic(manager_id), do: "taina:upload-manager:" <> manager_id

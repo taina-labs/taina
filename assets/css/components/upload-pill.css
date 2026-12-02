@@ -1,0 +1,49 @@
+/* Floating upload status, anchored above the mobile service tab bar. */
+.upload-pill {
+  position: fixed;
+  z-index: 20;
+  right: var(--space-5);
+  bottom: var(--space-5);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: calc(100vw - var(--space-4) - var(--space-4));
+  min-height: var(--size-touch);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-hairline) solid var(--border-subtle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  box-shadow: var(--elevation-soft);
+  color: var(--text-primary);
+}
+
+.upload-pill__dot {
+  flex: 0 0 var(--space-2);
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--brand-primary);
+}
+
+.upload-pill__text {
+  min-width: 0;
+  color: var(--text-secondary);
+}
+
+.upload-pill__link {
+  flex: 0 0 auto;
+  color: var(--brand-primary);
+  white-space: nowrap;
+}
+
+.upload-pill__link:focus-visible {
+  outline: var(--border-thick) solid var(--brand-primary);
+  outline-offset: var(--space-1);
+}
+
+@media (max-width: 767.98px) {
+  .upload-pill {
+    right: var(--space-4);
+    bottom: calc(var(--size-nav-mobile) + var(--space-3) + env(safe-area-inset-bottom));
+  }
+}
