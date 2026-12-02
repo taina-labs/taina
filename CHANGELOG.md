@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.11.0](https://github.com/taina-labs/taina/compare/v0.10.0...v0.11.0) (2026-12-02)
+
+
+### Features
+
+* **pwa:** add web app manifest and PNG icons ([5c8ca5e](https://github.com/taina-labs/taina/commit/5c8ca5e95457a3ebe60a2543c662650787309605))
+* **uploads:** add cookie-authenticated POST /uploads HTTP endpoint ([bf09ae8](https://github.com/taina-labs/taina/commit/bf09ae83bbe1d0eed1e341d1e9f5f98b821cfdac))
+* **web:** redesign upload UI and add floating background progress pill ([5459acc](https://github.com/taina-labs/taina/commit/5459acc8b9ef47664c012e61e56d1bb76c742aa2))
+
+
+### Bug Fixes
+
+* **backup:** drop secret_key_base from archives and isolate backup queue ([8db517d](https://github.com/taina-labs/taina/commit/8db517db655379172d43eb05320e872d099d191b))
+* **web:** show honest disabled backup state and guard nil rename target ([c86a9d6](https://github.com/taina-labs/taina/commit/c86a9d6372053b716e4888d4a57550f6f94a0487))
+
+
+### Performance Improvements
+
+* **runtime:** tune BEAM for low-RAM single-box deployments ([27e4024](https://github.com/taina-labs/taina/commit/27e4024019ada5870b40b9156739ce57e55d967d))
+
+
+### Documentation
+
+* **agents:** clarify 1.0 web-only scope, SQLite test seams, and brand naming ([c5d10a1](https://github.com/taina-labs/taina/commit/c5d10a1bd793b8422ca7df404599427ac62722ec))
+* **deploy:** clarify that secret_key_base is excluded from backups ([cce0360](https://github.com/taina-labs/taina/commit/cce03604efcf3597463909ba20fe7981472b4478))
+
+
+### Miscellaneous Chores
+
+* **cleanup:** drop dead Guara chat schemas, tables, and Ypy.Ops ([d164681](https://github.com/taina-labs/taina/commit/d1646812dc62fab3dbe83dd4b013e7ae6b1adeb1))
+* **deploy:** drop unused Caddyfiles, remove NixOS backup service, and tune BEAM/vips RAM ([4e1fc61](https://github.com/taina-labs/taina/commit/4e1fc61b5db55d6b3f48c9aa1e96c99084919026))
+
+
+### Code Refactoring
+
+* **api:** move ETag queries to Taina.Ybira.Etag and add Repo.with_scope ([aec2ab3](https://github.com/taina-labs/taina/commit/aec2ab3253eb63e73a2d8ed4685048a5ec9e1dc6))
+* **maraca:** split into focused submodules and consolidate Policy TTL ([a9cf37b](https://github.com/taina-labs/taina/commit/a9cf37b9241328b0d1971fc5be4c0604340b84be))
+* **uploads:** replace LiveView upload hook with HTTP XHR queue ([35c9911](https://github.com/taina-labs/taina/commit/35c9911838f9fb8a8629a7c40c2b0a23621000c2))
+* **web:** extract pure view-model helpers from FilesLive ([608138d](https://github.com/taina-labs/taina/commit/608138d4645fa68d9947d29638c2624ae629b91e))
+* **web:** extract TainaWeb.Quota and normalize LiveView event names ([b79a887](https://github.com/taina-labs/taina/commit/b79a887c8cbfce3b81fb69d0dca535895046785c))
+* **ybira:** split into files, folders, trash, and storage submodules ([71f3322](https://github.com/taina-labs/taina/commit/71f33224ddf3a5124fd38d95f00cf52ee80787f7))
+
 ## [0.10.0](https://github.com/taina-labs/taina/compare/v0.9.0...v0.10.0) (2026-11-25)
 
 
