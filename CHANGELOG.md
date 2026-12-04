@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/taina-labs/taina/compare/v0.11.0...v0.12.0) (2026-12-04)
+
+
+### Features
+
+* **taina:** setup+login desktop versions + defined max_blob_size ([b03c541](https://github.com/taina-labs/taina/commit/b03c54136963652b12f83da26fc1012c2d9b1d08))
+
 ## [0.11.0](https://github.com/taina-labs/taina/compare/v0.10.0...v0.11.0) (2026-12-02)
 
 
