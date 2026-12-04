@@ -59,6 +59,8 @@ services.taina = {
   hostname = "community.example.org";
   storageDir = "/var/lib/taina-storage";
   backupDir = "/var/lib/taina-backups";
+  # Per-file upload limit, in bytes. This example allows 100 MiB.
+  maxBlobSize = 100 * 1024 * 1024;
   backup.enable = true;
 };
 ```

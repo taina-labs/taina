@@ -64,69 +64,77 @@ defmodule TainaWeb.LoginLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.auth flash={@flash}>
-      <div class="col gap-3 text-center mt-10 mb-8 items-center">
-        <h1 class="auth-title">Tainá</h1>
-        <p :if={!@login_error} class="type-body text-secondary">
-          {gettext("Entre com seu nome na nuvem da sua comunidade.")}
-        </p>
+    <Layouts.auth flash={@flash} size="wide">
+      <div class="login-wizard">
+        <div class="login-wizard__header">
+          <h1 class="auth-title">Tainá</h1>
+          <p :if={!@login_error} class="type-body text-secondary">
+            {gettext("Entre com seu nome na nuvem da sua comunidade.")}
+          </p>
+        </div>
+
+        <.connection_notice :if={@secure_connection? == false} />
+
+        <div class="login-wizard__form">
+          <form id="login-form" action={~p"/login"} method="post" class="col gap-4">
+            <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+            <.field
+              label={gettext("Seu nome de usuário")}
+              name="username"
+              id="login_username"
+              value={@username}
+              placeholder={gettext("seu nome de usuário")}
+              help={gettext("É com ele que você entra.")}
+              autocomplete="username"
+              autocapitalize="none"
+              required
+            />
+            <.field
+              label={gettext("Senha")}
+              kind="password"
+              name="password"
+              id="login_password"
+              value=""
+              placeholder={gettext("sua senha")}
+              autocomplete="current-password"
+              errors={List.wrap(@password_error)}
+              required
+            >
+              <:trailing><.password_toggle target="login_password" /></:trailing>
+            </.field>
+            <button type="button" class="auth-link" phx-click="toggle_password_help">
+              {gettext("Esqueci minha senha")}
+            </button>
+            <.button type="submit" kind="primary" class="w-full mt-2">{gettext("Entrar")}</.button>
+          </form>
+
+          <div class="row gap-4 my-6">
+            <hr class="divider flex-1" />
+            <span class="type-caption text-muted">{gettext("ou")}</span>
+            <hr class="divider flex-1" />
+          </div>
+
+          <.button kind="secondary" class="w-full" navigate={~p"/convite"}>
+            {gettext("Tenho um convite")}
+          </.button>
+
+          <.dialog
+            id="password-help"
+            show={@show_password_help}
+            on_cancel={JS.push("toggle_password_help")}
+          >
+            <h2 id="password-help-title" class="type-h3 mb-3">{gettext("Esqueceu a senha?")}</h2>
+            <p class="type-body text-secondary mb-4">
+              {gettext(
+                "O Tainá não usa e-mail. Fale com quem cuida da sua comunidade: essa pessoa gera um link para você criar uma senha nova."
+              )}
+            </p>
+            <.button kind="secondary" class="w-full" phx-click="toggle_password_help">
+              {gettext("Entendi")}
+            </.button>
+          </.dialog>
+        </div>
       </div>
-
-      <.connection_notice :if={@secure_connection? == false} />
-
-      <form id="login-form" action={~p"/login"} method="post" class="col gap-4">
-        <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
-        <.field
-          label={gettext("Seu nome de usuário")}
-          name="username"
-          id="login_username"
-          value={@username}
-          placeholder={gettext("seu nome de usuário")}
-          help={gettext("É com ele que você entra.")}
-          autocomplete="username"
-          autocapitalize="none"
-          required
-        />
-        <.field
-          label={gettext("Senha")}
-          kind="password"
-          name="password"
-          id="login_password"
-          value=""
-          placeholder={gettext("sua senha")}
-          autocomplete="current-password"
-          errors={List.wrap(@password_error)}
-          required
-        >
-          <:trailing><.password_toggle target="login_password" /></:trailing>
-        </.field>
-        <button type="button" class="auth-link" phx-click="toggle_password_help">
-          {gettext("Esqueci minha senha")}
-        </button>
-        <.button type="submit" kind="primary" class="w-full mt-2">{gettext("Entrar")}</.button>
-      </form>
-
-      <div class="row gap-4 my-6">
-        <hr class="divider flex-1" />
-        <span class="type-caption text-muted">{gettext("ou")}</span>
-        <hr class="divider flex-1" />
-      </div>
-
-      <.button kind="secondary" class="w-full" navigate={~p"/convite"}>
-        {gettext("Tenho um convite")}
-      </.button>
-
-      <.dialog id="password-help" show={@show_password_help} on_cancel={JS.push("toggle_password_help")}>
-        <h2 id="password-help-title" class="type-h3 mb-3">{gettext("Esqueceu a senha?")}</h2>
-        <p class="type-body text-secondary mb-4">
-          {gettext(
-            "O Tainá não usa e-mail. Fale com quem cuida da sua comunidade: essa pessoa gera um link para você criar uma senha nova."
-          )}
-        </p>
-        <.button kind="secondary" class="w-full" phx-click="toggle_password_help">
-          {gettext("Entendi")}
-        </.button>
-      </.dialog>
     </Layouts.auth>
     """
   end

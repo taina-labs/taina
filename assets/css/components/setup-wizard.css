@@ -1,15 +1,17 @@
-/* Wizard de primeiro boot. No mobile, apresentacao e formulario ficam na
-   mesma coluna. No desktop, a apresentacao ganha respiro proprio e o formulario
-   conserva a medida e a superficie do cartao de autenticacao. */
+/* Setup e login. No mobile, apresentacao e formulario ficam na mesma coluna.
+   No desktop, a apresentacao ganha respiro proprio e o formulario conserva a
+   medida e a superficie do cartao de autenticacao. */
 
-.setup-wizard {
+.setup-wizard,
+.login-wizard {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
 }
 
-.setup-wizard__header {
+.setup-wizard__header,
+.login-wizard__header {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -20,8 +22,15 @@
   display: none;
 }
 
+.login-wizard__header {
+  align-items: center;
+  margin: var(--space-10) 0 var(--space-8);
+  text-align: center;
+}
+
 @media (min-width: 1024px) {
-  .setup-wizard {
+  .setup-wizard,
+  .login-wizard {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--measure-card);
     column-gap: var(--space-16);
@@ -32,7 +41,8 @@
     margin-block: auto;
   }
 
-  .setup-wizard__header {
+  .setup-wizard__header,
+  .login-wizard__header {
     grid-column: 1;
     grid-row: 1 / span 2;
     max-width: var(--measure-sm);
@@ -44,17 +54,25 @@
     margin-bottom: var(--space-6);
   }
 
-  .setup-wizard__header .type-h1 {
+  .login-wizard__header {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .setup-wizard__header .type-h1,
+  .login-wizard__header .auth-title {
     font-size: var(--font-size-display);
   }
 
-  .setup-wizard > .connection-notice {
+  .setup-wizard > .connection-notice,
+  .login-wizard > .connection-notice {
     grid-column: 2;
     grid-row: 1;
     margin-bottom: var(--space-4);
   }
 
-  .setup-wizard__form {
+  .setup-wizard__form,
+  .login-wizard__form {
     grid-column: 2;
     grid-row: 2;
     padding: var(--space-8);

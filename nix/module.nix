@@ -93,6 +93,8 @@ in {
     maxBlobSize = mkOption {
       type = types.int;
       default = 2 * 1024 * 1024 * 1024;
+      example = 100 * 1024 * 1024;
+      description = "Maximum size of one uploaded file, in bytes.";
     };
     maxConcurrentUploads = mkOption {
       type = types.int;

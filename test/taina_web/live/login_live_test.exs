@@ -24,7 +24,9 @@ defmodule TainaWeb.LoginLiveTest do
 
     assert html =~ "Entre com seu nome na nuvem da sua comunidade."
     assert html =~ "É com ele que você entra."
-    assert has_element?(lv, ".auth-title", "Tainá")
+    assert has_element?(lv, ".shell--auth--wide .login-wizard")
+    assert has_element?(lv, ".login-wizard__header .auth-title", "Tainá")
+    assert has_element?(lv, ".login-wizard__form form#login-form")
     assert has_element?(lv, "button.auth-link", "Esqueci minha senha")
     assert has_element?(lv, ".type-caption.text-muted", "ou")
     assert has_element?(lv, ~S(form[action="/login"]))
