@@ -69,6 +69,9 @@ defmodule Taina.ConfigTest do
     assert settings.max_blob_size == 2 * 1024 * 1024 * 1024
     assert Keyword.fetch!(upload, :max_concurrent_uploads) == 10
     assert Keyword.fetch!(repo, :database) == "/data/taina.db"
+    assert Keyword.fetch!(repo, :journal_mode) == :wal
+    assert Keyword.fetch!(repo, :busy_timeout) == 10_000
+    assert Keyword.fetch!(repo, :default_transaction_mode) == :immediate
     assert Keyword.fetch!(taina, :storage_root) == "/storage"
     assert Keyword.fetch!(endpoint, :check_origin) == ["https://example.org"]
   end

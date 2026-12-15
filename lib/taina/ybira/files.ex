@@ -66,7 +66,7 @@ defmodule Taina.Ybira.Files do
   end
 
   def get_file(%Scope{} = scope, rkey) when is_binary(rkey) do
-    Repo.with_scope(scope, fn -> Kernel.get_file(Repo, scope, rkey) end)
+    Repo.with_scope_read(scope, fn -> Kernel.get_file(Repo, scope, rkey) end)
   end
 
   def file_by_hash(%Scope{} = scope, hash) when is_binary(hash) do
@@ -82,7 +82,7 @@ defmodule Taina.Ybira.Files do
   end
 
   def list_files(%Scope{} = scope, folder_rkey \\ nil, opts \\ []) do
-    Repo.with_scope(scope, fn ->
+    Repo.with_scope_read(scope, fn ->
       {:ok, page(files_query(scope, folder_rkey), opts)}
     end)
   end
@@ -90,7 +90,7 @@ defmodule Taina.Ybira.Files do
   def list_recent(%Scope{} = scope, opts \\ []) do
     limit = Keyword.get(opts, :limit, 4)
 
-    Repo.with_scope(scope, fn ->
+    Repo.with_scope_read(scope, fn ->
       files =
         scope
         |> readable_files_query()
@@ -108,13 +108,13 @@ defmodule Taina.Ybira.Files do
   end
 
   def photo_metadata(%Scope{} = scope, %File{} = file) do
-    Repo.with_scope(scope, fn ->
+    Repo.with_scope_read(scope, fn ->
       {:ok, photo_metadata(file.id)}
     end)
   end
 
   def photos_metadata(%Scope{} = scope, file_ids) when is_list(file_ids) do
-    Repo.with_scope(scope, fn ->
+    Repo.with_scope_read(scope, fn ->
       photos = Repo.all(from(p in Photo, where: p.file_id in ^file_ids))
       {:ok, Map.new(photos, fn p -> {p.file_id, p.metadata || %{}} end)}
     end)

@@ -113,7 +113,7 @@ defmodule Taina.Ybira.Uploads do
     with :ok <- valid_scope(scope),
          :ok <- valid_limit(limit),
          :ok <- valid_states(states) do
-      with_tekoa(scope, fn -> {:ok, owner_uploads(scope, limit, states)} end)
+      Repo.with_scope_read(scope, fn -> {:ok, owner_uploads(scope, limit, states)} end)
     end
   end
 

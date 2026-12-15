@@ -203,7 +203,7 @@ defmodule Taina.Maraca.Auth do
   # resolver, entao a sessao ainda aberta cai no proximo acesso. Consulta de
   # sistema: roda antes de haver contexto, no request que o proprio contexto constroi.
   defp resolve_session_ava(public_id) when is_binary(public_id) do
-    Repo.with_system(fn ->
+    Repo.with_system_read(fn ->
       case Repo.get_by(Ava, [public_id: public_id], skip_tekoa_id: true) do
         %Ava{deactivated_at: nil} = ava ->
           tekoa = Repo.get!(Tekoa, ava.tekoa_id, skip_tekoa_id: true)
@@ -223,7 +223,7 @@ defmodule Taina.Maraca.Auth do
     # A database failure must not be reported as an invalid invitation or reset link.
     # credo:disable-for-next-line OeditusCredo.Check.Warning.MissingErrorHandling
     {:ok, ava} =
-      Repo.with_system(fn ->
+      Repo.with_system_read(fn ->
         {:ok, Repo.get_by(Ava, [{hash_field, hash_token(token)}], skip_tekoa_id: true)}
       end)
 

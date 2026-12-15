@@ -152,7 +152,13 @@ defmodule Taina.Config do
     secret = secret(settings.secret_key_base_file || Path.join(settings.data_dir, "secret_key_base"))
 
     [
-      {Taina.Repo, [database: Path.join(settings.data_dir, "taina.db"), default_transaction_mode: :immediate]},
+      {Taina.Repo,
+       [
+         database: Path.join(settings.data_dir, "taina.db"),
+         journal_mode: :wal,
+         busy_timeout: 10_000,
+         default_transaction_mode: :immediate
+       ]},
       # Runtime endpoint wiring is the intended boundary of this config loader.
       # credo:disable-for-next-line OptimumCredo.Check.Warning.WebNamespaceInCore
       {TainaWeb.Endpoint,

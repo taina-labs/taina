@@ -108,6 +108,29 @@ defmodule Taina.Repo do
   end
 
   @doc """
+  Executa uma função de leitura como operação de sistema, fora do contexto de
+  Tekoa.
+
+  Mesmo contrato de `with_system/1`, mas abre a transação em `mode: :deferred`:
+  leituras concorrentes não precisam da trava de escrita do SQLite. Use apenas
+  em caminhos de leitura puros, como bootstrap de autenticação e resolução de
+  sessão pré-contexto. Escritas continuam em `with_system/1`.
+
+  Nunca chame `with_system_read/1` dentro de `with_tekoa/2`. Chamar assim
+  levanta erro.
+  """
+  def with_system_read(cb) do
+    if in_tekoa_context?() do
+      raise """
+      `with_system_read/1` dentro de `with_tekoa/2`: operações de sistema devem \
+      rodar fora do contexto de Tekoa.
+      """
+    end
+
+    transact(fn -> cb.() end, mode: :deferred)
+  end
+
+  @doc """
   Executa uma função dentro do contexto de uma Tekoa específica.
 
   Esta função aplica o contexto de Tekoa na camada da aplicação. Ela:
@@ -149,12 +172,36 @@ defmodule Taina.Repo do
   end
 
   @doc """
+  Executa uma função de leitura dentro do contexto de uma Tekoa específica.
+
+  Mesmo contrato de `with_tekoa/2`, mas abre a transação em `mode: :deferred`:
+  o contexto e o guard continuam ativos, e leituras concorrentes não precisam
+  da trava de escrita do SQLite. Use apenas em caminhos de leitura puros.
+  Escritas continuam em `with_tekoa/2`.
+  """
+  def with_tekoa_read(tekoa_public_id, cb) do
+    with_tekoa_context(tekoa_public_id, fn -> transact(fn -> cb.() end, mode: :deferred) end)
+  end
+
+  @doc """
   Executes a callback within the Tekoa identified by a scope.
   """
   @type scope :: Ypy.Scope.t()
 
   @spec with_scope(scope(), (-> term())) :: {:ok, term()} | {:error, term()}
   def with_scope(%Ypy.Scope{} = scope, fun) when is_function(fun, 0), do: with_tekoa(scope.tekoa.public_id, fun)
+
+  @doc """
+  Executes a read-only callback within the Tekoa identified by a scope.
+
+  Same contract as `with_scope/2`, but opens the transaction in `mode: :deferred`
+  so concurrent reads do not take the SQLite write lock. Use only for pure
+  reads.
+  """
+  @spec with_scope_read(scope(), (-> term())) :: {:ok, term()} | {:error, term()}
+  def with_scope_read(%Ypy.Scope{} = scope, fun) when is_function(fun, 0) do
+    with_tekoa_read(scope.tekoa.public_id, fun)
+  end
 
   @doc """
   Executes a callback with the Tekoa query guard enabled, without opening a

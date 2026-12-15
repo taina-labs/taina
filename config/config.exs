@@ -11,7 +11,10 @@ config :esbuild,
     env: %{"NODE_PATH" => Path.expand("../deps", __DIR__)}
   ]
 
-config :taina, Taina.Repo, default_transaction_mode: :immediate
+config :taina, Taina.Repo,
+  journal_mode: :wal,
+  busy_timeout: 10_000,
+  default_transaction_mode: :immediate
 
 config :taina, :upload,
   max_blob_size: 2 * 1024 * 1024 * 1024,

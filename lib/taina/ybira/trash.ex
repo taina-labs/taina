@@ -36,11 +36,11 @@ defmodule Taina.Ybira.Trash do
   end
 
   def get_trashed_file(%Scope{} = scope, rkey) when is_binary(rkey) do
-    Repo.with_scope(scope, fn -> trashed_file(scope, rkey) end)
+    Repo.with_scope_read(scope, fn -> trashed_file(scope, rkey) end)
   end
 
   def list_trash(%Scope{} = scope, opts \\ []) do
-    Repo.with_scope(scope, fn ->
+    Repo.with_scope_read(scope, fn ->
       query =
         from(f in File,
           where: f.tekoa_id == ^scope.tekoa.id and f.dono_id == ^scope.ava.id and not is_nil(f.apagado_em),
@@ -52,7 +52,7 @@ defmodule Taina.Ybira.Trash do
   end
 
   def list_trash_folders(%Scope{} = scope) do
-    Repo.with_scope(scope, fn ->
+    Repo.with_scope_read(scope, fn ->
       folders =
         Repo.all(
           from(p in Folder,

@@ -29,6 +29,7 @@ defmodule TainaWeb.Endpoint do
     from: :taina,
     gzip: not code_reloading?,
     only: TainaWeb.static_paths(),
+    only_matching: ~W(manifest favicon),
     content_types: %{
       "openapi.yaml" => "application/yaml",
       "manifest.webmanifest" => "application/manifest+json"
