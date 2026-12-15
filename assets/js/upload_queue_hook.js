@@ -14,6 +14,13 @@ const networkError = {
   status: "failed",
   code: "network_error",
   message: "Falha de conexão durante o envio. Tente novamente.",
+  detail: "Conexao interrompida antes da resposta do servidor.",
+};
+const timeoutError = {
+  status: "failed",
+  code: "request_timeout",
+  message: "O envio demorou demais e expirou. Tente novamente.",
+  detail: "Tempo limite excedido aguardando resposta do servidor.",
 };
 const fallbackUploadError = "Não foi possível enviar este arquivo. Tente novamente.";
 const progressInterval = 150;
@@ -23,7 +30,26 @@ function positiveInteger(value, fallback = 0) {
   return Number.isInteger(number) && number > 0 ? number : fallback;
 }
 
-function responseError(xhr) {
+function textOrNull(value) {
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+function httpStatus(xhr) {
+  return Number.isInteger(xhr.status) && xhr.status > 0 ? xhr.status : null;
+}
+
+function responseRequestId(xhr, payload) {
+  const payloadId = textOrNull(payload?.request_id);
+  if (payloadId) return payloadId;
+
+  try {
+    return textOrNull(xhr.getResponseHeader?.("x-request-id"));
+  } catch {
+    return null;
+  }
+}
+
+function parsePayload(xhr) {
   let payload = null;
 
   try {
@@ -32,14 +58,93 @@ function responseError(xhr) {
     payload = null;
   }
 
+  return payload && typeof payload === "object" ? payload : null;
+}
+
+function diagnosticHint(status, code) {
+  const hints = {
+    storage_quota_exceeded: "Limite de armazenamento da comunidade atingido.",
+    blob_too_large: "Arquivo maior que o limite configurado por arquivo.",
+    empty_file: "Tamanho recebido igual a 0 bytes.",
+    missing_file: "Campo file ausente na requisicao multipart.",
+    invalid_filename: "Nome do arquivo rejeitado na validacao.",
+    invalid_relative_path: "Caminho relativo rejeitado na validacao.",
+    invalid_size: "Tamanho informado nao bate com o arquivo recebido.",
+    owner_inactive: "Conta desativada no momento do envio.",
+    database_busy: "Banco ocupado ou indisponivel durante o registro (database_error).",
+    enqueue_failed:
+      "Falha ao enfileirar o processamento no servidor (enqueue_failed).",
+    staging_failed: "Falha de gravacao na area temporaria do disco (staging_failed).",
+    network_error: "Conexao interrompida antes da resposta do servidor.",
+  };
+
+  if (hints[code]) return hints[code];
+  return status
+    ? `Resposta HTTP ${status} sem detalhe do servidor.`
+    : "Resposta do servidor sem detalhe.";
+}
+
+function failedOutcome({ code, message, detail, status, requestId }) {
   return {
     status: "failed",
-    code: typeof payload?.code === "string" ? payload.code : "upload_failed",
-    message:
-      typeof payload?.message === "string" && payload.message.length > 0
-        ? payload.message
-        : fallbackUploadError,
+    code,
+    message,
+    detail,
+    http_status: status,
+    request_id: requestId,
   };
+}
+
+function responseError(xhr) {
+  const status = httpStatus(xhr);
+  const payload = parsePayload(xhr);
+  const requestId = responseRequestId(xhr, payload);
+
+  if (payload) {
+    const code = textOrNull(payload.code) ?? "upload_failed";
+    const message = textOrNull(payload.message) ?? fallbackUploadError;
+    const detail = textOrNull(payload.detail) ?? diagnosticHint(status, code);
+
+    return failedOutcome({ code, message, detail, status, requestId });
+  }
+
+  if (status === 413) {
+    return failedOutcome({
+      code: "blob_too_large",
+      message: "Este arquivo passou do tamanho máximo permitido.",
+      detail: "Servidor ou proxy recusou o tamanho do envio (HTTP 413).",
+      status,
+      requestId,
+    });
+  }
+
+  if (status === 401 || status === 403) {
+    return failedOutcome({
+      code: "not_authenticated",
+      message: "Sessão encerrada. Entre novamente para enviar arquivos.",
+      detail: `Resposta HTTP ${status} sem autenticacao valida.`,
+      status,
+      requestId,
+    });
+  }
+
+  if (status === 500 || status === 502 || status === 503 || status === 504) {
+    return failedOutcome({
+      code: "server_unavailable",
+      message: "O servidor nao conseguiu concluir o recebimento agora. Tente novamente.",
+      detail: `Resposta inesperada do servidor (HTTP ${status}).`,
+      status,
+      requestId,
+    });
+  }
+
+  return failedOutcome({
+    code: "upload_failed",
+    message: fallbackUploadError,
+    detail: diagnosticHint(status, "upload_failed"),
+    status,
+    requestId,
+  });
 }
 
 export function createUploadQueueHook({
@@ -179,6 +284,7 @@ export function createUploadQueueHook({
               status: "failed",
               code: "blob_too_large",
               message: "Este arquivo passou do tamanho máximo permitido.",
+              detail: "Arquivo excede o limite configurado no navegador.",
             });
             slotReleased = true;
             continue;
@@ -230,7 +336,7 @@ export function createUploadQueueHook({
         this.finishUpload(item.id, xhr, outcome);
       };
       xhr.onerror = () => this.finishUpload(item.id, xhr, networkError);
-      xhr.ontimeout = () => this.finishUpload(item.id, xhr, networkError);
+      xhr.ontimeout = () => this.finishUpload(item.id, xhr, timeoutError);
       xhr.onabort = () =>
         this.finishUpload(item.id, xhr, { status: "cancelled" });
 

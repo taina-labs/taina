@@ -92,6 +92,7 @@ class FakeXhr {
   constructor() {
     this.upload = {};
     this.headers = new Map();
+    this.responseHeaders = new Map();
     this.status = 0;
     this.responseText = "";
     this.abortCalls = 0;
@@ -104,6 +105,14 @@ class FakeXhr {
 
   setRequestHeader(name, value) {
     this.headers.set(name, value);
+  }
+
+  setResponseHeader(name, value) {
+    this.responseHeaders.set(name.toLowerCase(), value);
+  }
+
+  getResponseHeader(name) {
+    return this.responseHeaders.get(name.toLowerCase()) ?? null;
   }
 
   send(formData) {
@@ -279,12 +288,33 @@ test("413 storage quota failures set quota_error in the snapshot", () => {
       name: "large.bin",
       code: "storage_quota_exceeded",
       message: "O espaço da comunidade acabou.",
+      http_status: 413,
+      detail: "Limite de armazenamento da comunidade atingido.",
     },
   ]);
 });
 
-test("network and timeout failures use the pt-BR network error", () => {
-  for (const fail of ["failNetwork", "timeout"]) {
+test("network and timeout failures report distinct actionable errors", () => {
+  const cases = [
+    {
+      fail: "failNetwork",
+      expected: {
+        code: "network_error",
+        message: "Falha de conexão durante o envio. Tente novamente.",
+        detail: "Conexao interrompida antes da resposta do servidor.",
+      },
+    },
+    {
+      fail: "timeout",
+      expected: {
+        code: "request_timeout",
+        message: "O envio demorou demais e expirou. Tente novamente.",
+        detail: "Tempo limite excedido aguardando resposta do servidor.",
+      },
+    },
+  ];
+
+  for (const { fail, expected } of cases) {
     const { root, xhrs, states } = setup();
     choose(root, [selectedFile("offline.txt")]);
     xhrs[0][fail]();
@@ -292,8 +322,81 @@ test("network and timeout failures use the pt-BR network error", () => {
     assert.deepEqual(states.at(-1).failed[0], {
       id: "upload-1",
       name: "offline.txt",
-      code: "network_error",
-      message: "Falha de conexão durante o envio. Tente novamente.",
+      ...expected,
+    });
+  }
+});
+
+test("JSON failures preserve server detail, HTTP status and request id", () => {
+  const { root, xhrs, states } = setup();
+  choose(root, [selectedFile("busy.txt")]);
+  xhrs[0].load(
+    503,
+    JSON.stringify({
+      code: "database_busy",
+      message: "O servidor estava ocupado ao registrar o envio. Tente novamente.",
+      detail: "Banco ocupado ou indisponivel durante o registro (database_error).",
+      request_id: "req-json-1",
+    }),
+  );
+
+  assert.deepEqual(states.at(-1).failed[0], {
+    id: "upload-1",
+    name: "busy.txt",
+    code: "database_busy",
+    message: "O servidor estava ocupado ao registrar o envio. Tente novamente.",
+    http_status: 503,
+    detail: "Banco ocupado ou indisponivel durante o registro (database_error).",
+    request_id: "req-json-1",
+  });
+});
+
+test("request id falls back to the response header for non-JSON errors", () => {
+  const { root, xhrs, states } = setup();
+  choose(root, [selectedFile("gateway.txt")]);
+  xhrs[0].setResponseHeader("x-request-id", "req-header-1");
+  xhrs[0].load(500, "<html><body>Internal Server Error</body></html>");
+
+  assert.deepEqual(states.at(-1).failed[0], {
+    id: "upload-1",
+    name: "gateway.txt",
+    code: "server_unavailable",
+    message:
+      "O servidor nao conseguiu concluir o recebimento agora. Tente novamente.",
+    http_status: 500,
+    detail: "Resposta inesperada do servidor (HTTP 500).",
+    request_id: "req-header-1",
+  });
+});
+
+test("413 without JSON reports a proxy size rejection", () => {
+  const { root, xhrs, states } = setup();
+  choose(root, [selectedFile("huge.bin")]);
+  xhrs[0].load(413, "<html><body>Payload Too Large</body></html>");
+
+  assert.deepEqual(states.at(-1).failed[0], {
+    id: "upload-1",
+    name: "huge.bin",
+    code: "blob_too_large",
+    message: "Este arquivo passou do tamanho máximo permitido.",
+    http_status: 413,
+    detail: "Servidor ou proxy recusou o tamanho do envio (HTTP 413).",
+  });
+});
+
+test("401 and 403 without JSON report an ended session", () => {
+  for (const status of [401, 403]) {
+    const { root, xhrs, states } = setup();
+    choose(root, [selectedFile("expired.txt")]);
+    xhrs[0].load(status, "<html><body>Unauthorized</body></html>");
+
+    assert.deepEqual(states.at(-1).failed[0], {
+      id: "upload-1",
+      name: "expired.txt",
+      code: "not_authenticated",
+      message: "Sessão encerrada. Entre novamente para enviar arquivos.",
+      http_status: status,
+      detail: `Resposta HTTP ${status} sem autenticacao valida.`,
     });
   }
 });
@@ -363,6 +466,7 @@ test("client size limit fails the file without creating an XHR", () => {
     name: "too-big.txt",
     code: "blob_too_large",
     message: "Este arquivo passou do tamanho máximo permitido.",
+    detail: "Arquivo excede o limite configurado no navegador.",
   });
 });
 

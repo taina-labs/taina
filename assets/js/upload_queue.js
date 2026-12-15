@@ -90,10 +90,31 @@ export function settleActive(queue, id, outcome) {
       size: item.size,
       code: outcome.code,
       message: outcome.message,
+      ...optionalFailureFields(outcome),
     },
   ].slice(-20);
 
   return { ...queue, active, failed };
+}
+
+function optionalFailureFields(outcome) {
+  const fields = {};
+
+  if (
+    Number.isInteger(outcome.http_status) &&
+    outcome.http_status >= 100 &&
+    outcome.http_status <= 599
+  ) {
+    fields.http_status = outcome.http_status;
+  }
+  if (typeof outcome.detail === "string" && outcome.detail.length > 0) {
+    fields.detail = outcome.detail;
+  }
+  if (typeof outcome.request_id === "string" && outcome.request_id.length > 0) {
+    fields.request_id = outcome.request_id;
+  }
+
+  return fields;
 }
 
 export function cancelItem(queue, id) {
@@ -141,12 +162,17 @@ export function queueSnapshot(queue) {
     percent,
   }));
   const pending = queue.pending.map(({ id, name, size }) => ({ id, name, size }));
-  const failed = queue.failed.map(({ id, name, code, message }) => ({
-    id,
-    name,
-    code,
-    message,
-  }));
+  const failed = queue.failed.map(
+    ({ id, name, code, message, http_status, detail, request_id }) => {
+      const entry = { id, name, code, message };
+
+      if (http_status != null) entry.http_status = http_status;
+      if (detail != null) entry.detail = detail;
+      if (request_id != null) entry.request_id = request_id;
+
+      return entry;
+    },
+  );
 
   return {
     active,

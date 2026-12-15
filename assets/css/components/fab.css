@@ -34,6 +34,12 @@
   transform: translateY(1px);
 }
 
+/* Option B: the upload pill already carries the upload action on mobile;
+   do not stack the FAB underneath it. */
+body:has(#upload-manager-pill) .fab {
+  display: none;
+}
+
 /* Escondida no desktop: em 768+ o service_header fornece a mesma ação. */
 @media (min-width: 768px) {
   .fab {

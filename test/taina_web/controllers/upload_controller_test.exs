@@ -7,6 +7,7 @@ defmodule TainaWeb.UploadControllerTest do
   alias Taina.Repo
   alias Taina.Scope
   alias Taina.Ybira.Uploads
+  alias TainaWeb.UploadController
 
   setup do
     root = Path.join(System.tmp_dir!(), "taina_upload_controller_test_#{Ecto.UUID.generate()}")
@@ -75,7 +76,11 @@ defmodule TainaWeb.UploadControllerTest do
   test "returns 422 when the file is missing", %{conn: conn, ava: ava} do
     conn = conn |> log_in(ava) |> post(~p"/uploads", %{})
 
-    assert %{"code" => "missing_file"} = json_response(conn, 422)
+    assert %{
+             "code" => "missing_file",
+             "message" => "Escolha um arquivo para enviar.",
+             "detail" => "Campo file ausente na requisicao multipart."
+           } = json_response(conn, 422)
   end
 
   test "returns 422 for an empty file", ctx do
@@ -94,7 +99,53 @@ defmodule TainaWeb.UploadControllerTest do
     upload = multipart_upload(ctx, "more than one byte", "large.txt")
     conn = ctx.conn |> log_in(ctx.ava) |> post(~p"/uploads", %{"file" => upload})
 
-    assert %{"code" => "storage_quota_exceeded"} = json_response(conn, 413)
+    assert %{
+             "code" => "storage_quota_exceeded",
+             "detail" => "Limite de armazenamento da comunidade atingido."
+           } = json_response(conn, 413)
+  end
+
+  test "includes the request id from the request header", %{conn: conn, ava: ava} do
+    request_id = "req-upload-controller-123"
+
+    conn =
+      conn
+      |> put_req_header("x-request-id", request_id)
+      |> log_in(ava)
+      |> post(~p"/uploads", %{})
+
+    assert %{"code" => "missing_file", "request_id" => ^request_id} =
+             json_response(conn, 422)
+
+    assert get_resp_header(conn, "x-request-id") == [request_id]
+  end
+
+  test "maps concrete server errors to honest statuses, codes and diagnostics" do
+    assert {503, "database_busy", message, detail} =
+             UploadController.error_response(:database_error)
+
+    assert message == "O servidor estava ocupado ao registrar o envio. Tente novamente."
+    assert detail =~ "database_error"
+
+    assert {503, "enqueue_failed", message, detail} =
+             UploadController.error_response(:enqueue_failed)
+
+    assert message =~ "nao foi possivel colocar na fila"
+    assert detail =~ "enqueue_failed"
+
+    assert {500, "staging_failed", message, detail} =
+             UploadController.error_response(:staging_failed)
+
+    assert message =~ "salvar o arquivo temporariamente"
+    assert detail =~ "staging_failed"
+  end
+
+  test "fallback diagnostics expose only safe atom names" do
+    assert {500, "upload_failed", _, "Erro interno ao receber o arquivo (unexpected_persist)."} =
+             UploadController.error_response(:unexpected_persist)
+
+    assert {500, "upload_failed", _, "Erro interno ao receber o arquivo (unexpected)."} =
+             UploadController.error_response(%{path: "/tmp/private", stacktrace: "secret"})
   end
 
   defp multipart_upload(ctx, contents, filename) do

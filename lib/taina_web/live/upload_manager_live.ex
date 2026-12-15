@@ -45,6 +45,7 @@ defmodule TainaWeb.UploadManagerLive do
           |> assign(:durable_uploads, [])
           |> assign(:max_file_size, Config.max_blob_size())
           |> assign(:quota_error?, false)
+          |> assign(:reconcile_timer, nil)
           |> assign(:route_context, route_context)
           |> assign(:uploads_load_error?, false)
           |> assign(:visible?, session["visible?"] == true)
@@ -127,9 +128,9 @@ defmodule TainaWeb.UploadManagerLive do
 
     if valid_text?(id, 128) and valid_text?(name, 512) and non_negative_integer?(size) and
          non_negative_integer?(loaded) and non_negative_integer?(total) and
-         non_negative_integer?(percent) do
+         valid_percent?(percent) do
       loaded = min(loaded, total)
-      percent = min(percent, 100)
+      percent = percent |> round() |> min(100)
 
       {:ok, %{id: id, name: name, size: size, loaded: loaded, total: total, percent: percent}}
     else
@@ -158,10 +159,22 @@ defmodule TainaWeb.UploadManagerLive do
     name = param(item, :name)
     code = param(item, :code)
     message = param(item, :message)
+    http_status = optional_http_status(param(item, :http_status))
+    detail = optional_text(param(item, :detail), 512)
+    request_id = optional_text(param(item, :request_id), 128)
 
     if valid_text?(id, 128) and valid_text?(name, 512) and valid_text?(code, 80) and
          valid_text?(message, 512) do
-      {:ok, %{id: id, name: name, code: code, message: message}}
+      {:ok,
+       %{
+         id: id,
+         name: name,
+         code: code,
+         message: message,
+         http_status: http_status,
+         detail: detail,
+         request_id: request_id
+       }}
     else
       :error
     end
@@ -176,10 +189,21 @@ defmodule TainaWeb.UploadManagerLive do
   end
 
   defp non_negative_integer?(value), do: is_integer(value) and value >= 0
+  defp valid_percent?(value), do: is_number(value) and value >= 0
+  defp optional_http_status(status) when is_integer(status) and status >= 100 and status <= 599, do: status
+  defp optional_http_status(_status), do: nil
+
+  defp optional_text(value, max_bytes) when is_binary(value) and byte_size(value) >= 1 and byte_size(value) <= max_bytes,
+    do: value
+
+  defp optional_text(_value, _max_bytes), do: nil
 
   @impl true
   def handle_event("upload_queue_state", params, socket) do
     state = normalize_queue_state(params)
+
+    was_client_busy =
+      socket.assigns.client_active != [] or socket.assigns.client_pending != []
 
     socket =
       socket
@@ -188,8 +212,18 @@ defmodule TainaWeb.UploadManagerLive do
       |> assign(:client_pending, state.pending)
       |> assign(:quota_error?, state.quota_error?)
 
+    socket =
+      if was_client_busy and state.active == [] and state.pending == [] do
+        reload_durable_uploads(socket)
+      else
+        socket
+      end
+
     {:noreply, socket}
   end
+
+  def handle_event("copied", _params, socket), do: {:noreply, socket}
+  def handle_event("copy_failed", _params, socket), do: {:noreply, socket}
 
   def handle_event("cancel_upload", %{"id" => id}, socket) when is_binary(id) do
     {:noreply, push_event(socket, "upload_queue_cancel", %{id: id})}
@@ -231,6 +265,15 @@ defmodule TainaWeb.UploadManagerLive do
     {:noreply, reload_durable_uploads(socket)}
   end
 
+  def handle_info(:reconcile_durable_uploads, socket) do
+    socket =
+      socket
+      |> cancel_reconciliation()
+      |> assign(:reconcile_timer, nil)
+
+    {:noreply, reload_durable_uploads(socket)}
+  end
+
   def handle_info(_message, socket), do: {:noreply, socket}
 
   defp push_visibility_event(socket) do
@@ -241,17 +284,40 @@ defmodule TainaWeb.UploadManagerLive do
   end
 
   defp reload_durable_uploads(socket) do
-    case Uploads.list(socket.assigns.current_scope) do
-      {:ok, uploads} ->
-        socket
-        |> assign(:durable_uploads, uploads)
-        |> assign(:uploads_load_error?, false)
+    socket =
+      case Uploads.list(socket.assigns.current_scope) do
+        {:ok, uploads} ->
+          socket
+          |> assign(:durable_uploads, uploads)
+          |> assign(:uploads_load_error?, false)
 
-      {:error, _reason} ->
-        socket
-        |> assign(:durable_uploads, [])
-        |> assign(:uploads_load_error?, true)
+        {:error, _reason} ->
+          socket
+          |> assign(:durable_uploads, [])
+          |> assign(:uploads_load_error?, true)
+      end
+
+    schedule_reconciliation(socket)
+  end
+
+  defp schedule_reconciliation(socket) do
+    socket = cancel_reconciliation(socket)
+
+    if connected?(socket) and active_durable_uploads(socket.assigns.durable_uploads) != [] do
+      timer = Process.send_after(self(), :reconcile_durable_uploads, 5_000)
+      assign(socket, :reconcile_timer, timer)
+    else
+      assign(socket, :reconcile_timer, nil)
     end
+  end
+
+  defp cancel_reconciliation(socket) do
+    case socket.assigns[:reconcile_timer] do
+      timer when is_reference(timer) -> Process.cancel_timer(timer)
+      _missing -> :ok
+    end
+
+    socket
   end
 
   defp render_state(assigns) do
@@ -303,6 +369,91 @@ defmodule TainaWeb.UploadManagerLive do
     do: gettext("O arquivo não pôde ser guardado. Envie-o de novo.")
 
   defp upload_error(_reason), do: gettext("O envio falhou. Tente novamente.")
+
+  defp durable_error_detail(%Upload{} = upload) do
+    %{
+      code: durable_error_code(upload.error_code),
+      detail: durable_error_hint(upload.error_code),
+      reference: upload.public_id
+    }
+  end
+
+  defp durable_error_code(nil), do: "upload_failed"
+  defp durable_error_code(code) when is_atom(code), do: Atom.to_string(code)
+  defp durable_error_code(_code), do: "upload_failed"
+
+  defp durable_error_hint(:storage_quota_exceeded), do: "Limite de armazenamento da comunidade atingido."
+
+  defp durable_error_hint(:blob_too_large), do: "Arquivo maior que o limite configurado por arquivo."
+
+  defp durable_error_hint(:owner_inactive), do: "Conta desativada no momento do envio."
+  defp durable_error_hint(:invalid_mime), do: "Tipo de arquivo recusado na validacao do servidor."
+  defp durable_error_hint(:folder_unavailable), do: "Pasta de destino indisponivel ou removida."
+  defp durable_error_hint(:staging_missing), do: "Arquivo temporario nao encontrado no disco."
+  defp durable_error_hint(:staging_invalid), do: "Arquivo temporario invalido ou alterado."
+
+  defp durable_error_hint(:processing_failed), do: "Processamento interno falhou durante a gravacao."
+
+  defp durable_error_hint(:upload_conflict), do: "Ja existe um envio em conflito para este arquivo."
+  defp durable_error_hint(_code), do: "Envio interrompido antes da conclusao."
+
+  defp client_error_code(%{http_status: status, code: code}) when is_integer(status), do: "HTTP #{status} / #{code}"
+
+  defp client_error_code(%{code: code}), do: code
+
+  defp client_error_reference(%{request_id: request_id}) when is_binary(request_id), do: request_id
+
+  defp client_error_reference(%{id: id}), do: id
+
+  defp safe_dom_key(value) when is_binary(value), do: String.replace(value, ~r/[^a-zA-Z0-9_-]/, "-")
+
+  defp safe_dom_key(_value), do: "unknown"
+
+  defp upload_error_details(assigns) do
+    ~H"""
+    <details class="upload-error-details">
+      <summary class="upload-error-details__summary">{gettext("Ver detalhes")}</summary>
+      <div class="upload-error-details__body">
+        <p class="upload-error-details__code">{@code}</p>
+        <p :if={is_binary(@detail)} class="upload-error-details__hint">{@detail}</p>
+        <div :if={is_binary(@reference)} class="upload-error-details__reference">
+          <span class="upload-error-details__ref">
+            {gettext("Ref: %{reference}", reference: @reference)}
+          </span>
+          <button
+            id={@id}
+            type="button"
+            class="button button--ghost button--sm upload-error-details__copy"
+            phx-hook="Clipboard"
+            data-copy={@reference}
+            aria-label={gettext("Copiar referencia do erro")}
+          >
+            {gettext("Copiar")}
+          </button>
+        </div>
+      </div>
+    </details>
+    """
+  end
+
+  defp durable_error_details(assigns) do
+    details = durable_error_detail(assigns.upload)
+
+    assigns =
+      assigns
+      |> assign(:code, details.code)
+      |> assign(:detail, details.detail)
+      |> assign(:reference, details.reference)
+
+    ~H"""
+    <.upload_error_details
+      id={"upload-error-copy-durable-#{@reference}"}
+      code={@code}
+      detail={@detail}
+      reference={@reference}
+    />
+    """
+  end
 
   defp pill_text(active, _pending, _durable) when active != [] do
     count = length(active)
@@ -497,6 +648,12 @@ defmodule TainaWeb.UploadManagerLive do
                 <div class="list-row__body">
                   <p class="list-row__title">{item.name}</p>
                   <p class="list-row__meta list-row__meta--wrap text-error">{item.message}</p>
+                  <.upload_error_details
+                    id={"upload-error-copy-client-#{safe_dom_key(item.id)}"}
+                    code={client_error_code(item)}
+                    detail={item.detail}
+                    reference={client_error_reference(item)}
+                  />
                 </div>
                 <div class="list-row__actions">
                   <button
@@ -528,6 +685,10 @@ defmodule TainaWeb.UploadManagerLive do
                   >
                     {durable_error_text(upload)}
                   </p>
+                  <.durable_error_details
+                    :if={upload.state == :failed}
+                    upload={upload}
+                  />
                 </div>
               </li>
             </ul>
@@ -551,12 +712,12 @@ defmodule TainaWeb.UploadManagerLive do
         role="status"
         aria-live="polite"
       >
-        <span class="upload-pill__dot" aria-hidden="true" />
-        <span class="upload-pill__text">
-          {pill_text(@client_active, @client_pending, @active_durable_uploads)}
-        </span>
-        <.link navigate={~p"/documentos/enviar"} class="upload-pill__link">
-          {gettext("Ver")}
+        <.link navigate={~p"/documentos/enviar"} class="upload-pill__trigger">
+          <span class="upload-pill__dot" aria-hidden="true" />
+          <span class="upload-pill__text">
+            {pill_text(@client_active, @client_pending, @active_durable_uploads)}
+          </span>
+          <span class="upload-pill__link">{gettext("Ver")}</span>
         </.link>
       </aside>
     </div>

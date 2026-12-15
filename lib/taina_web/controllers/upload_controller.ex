@@ -6,6 +6,8 @@ defmodule TainaWeb.UploadController do
   alias Taina.Ybira.Uploads
   alias Ypy.Scope
 
+  require Logger
+
   plug :require_authenticated_json
 
   def create(conn, params) do
@@ -14,7 +16,13 @@ defmodule TainaWeb.UploadController do
         create_upload(conn, scope, params)
 
       _missing_scope ->
-        reply_error(conn, 401, "not_authenticated", "Sessão encerrada. Entre novamente para enviar arquivos.")
+        reply_error(
+          conn,
+          401,
+          "not_authenticated",
+          "Sessão encerrada. Entre novamente para enviar arquivos.",
+          "Requisicao sem sessao autenticada."
+        )
     end
   end
 
@@ -77,35 +85,92 @@ defmodule TainaWeb.UploadController do
   end
 
   defp reply_upload_error(conn, reason) do
-    {status, code, message} = error_response(reason)
-    reply_error(conn, status, code, message)
+    {status, code, message, detail} = error_response(reason)
+    reply_error(conn, status, code, message, detail)
   end
 
-  defp reply_error(conn, status, code, message) do
+  defp reply_error(conn, status, code, message, detail) do
+    body = %{code: code, message: message, detail: detail}
+
+    body =
+      case request_id(conn) do
+        request_id when is_binary(request_id) -> Map.put(body, :request_id, request_id)
+        _missing -> body
+      end
+
     conn
     |> put_status(status)
-    |> json(%{code: code, message: message})
+    |> json(body)
   end
 
-  defp error_response(:storage_quota_exceeded) do
-    {413, "storage_quota_exceeded", "Espaço da comunidade cheio. Libere espaço em Armazenamento."}
+  defp request_id(conn) do
+    case Keyword.get(Logger.metadata(), :request_id) do
+      request_id when is_binary(request_id) ->
+        request_id
+
+      _missing ->
+        conn
+        |> Plug.Conn.get_resp_header("x-request-id")
+        |> List.first()
+    end
   end
 
-  defp error_response(:blob_too_large), do: {413, "blob_too_large", "Este arquivo passou do tamanho máximo permitido."}
+  @doc false
+  def error_response(:storage_quota_exceeded) do
+    {413, "storage_quota_exceeded", "Espaço da comunidade cheio. Libere espaço em Armazenamento.",
+     "Limite de armazenamento da comunidade atingido."}
+  end
 
-  defp error_response(:empty_file), do: {422, "empty_file", "O arquivo está vazio."}
+  def error_response(:blob_too_large) do
+    {413, "blob_too_large", "Este arquivo passou do tamanho máximo permitido.",
+     "Arquivo maior que o limite configurado por arquivo."}
+  end
 
-  defp error_response(:missing_file), do: {422, "missing_file", "Escolha um arquivo para enviar."}
+  def error_response(:empty_file) do
+    {422, "empty_file", "O arquivo está vazio.", "Tamanho recebido igual a 0 bytes."}
+  end
 
-  defp error_response(:invalid_filename), do: {422, "invalid_filename", "Nome de arquivo inválido."}
+  def error_response(:missing_file) do
+    {422, "missing_file", "Escolha um arquivo para enviar.", "Campo file ausente na requisicao multipart."}
+  end
 
-  defp error_response(:invalid_relative_path), do: {422, "invalid_relative_path", "Caminho de pasta inválido."}
+  def error_response(:invalid_filename) do
+    {422, "invalid_filename", "Nome de arquivo inválido.", "Nome do arquivo rejeitado na validacao."}
+  end
 
-  defp error_response(reason) when reason in [:invalid_size, :size_mismatch],
-    do: {422, "invalid_size", "Não foi possível conferir o tamanho do arquivo."}
+  def error_response(:invalid_relative_path) do
+    {422, "invalid_relative_path", "Caminho de pasta inválido.", "Caminho relativo rejeitado na validacao."}
+  end
 
-  defp error_response(:owner_inactive), do: {403, "owner_inactive", "Sua conta não está ativa."}
+  def error_response(reason) when reason in [:invalid_size, :size_mismatch] do
+    {422, "invalid_size", "Não foi possível conferir o tamanho do arquivo.",
+     "Tamanho informado nao bate com o arquivo recebido."}
+  end
 
-  defp error_response(_reason),
-    do: {500, "upload_failed", "Não foi possível receber este arquivo agora. Tente novamente."}
+  def error_response(:owner_inactive) do
+    {403, "owner_inactive", "Sua conta não está ativa.", "Conta desativada no momento do envio."}
+  end
+
+  def error_response(:database_error) do
+    {503, "database_busy", "O servidor estava ocupado ao registrar o envio. Tente novamente.",
+     "Banco ocupado ou indisponivel durante o registro (database_error)."}
+  end
+
+  def error_response(:enqueue_failed) do
+    {503, "enqueue_failed", "O arquivo chegou, mas nao foi possivel colocar na fila agora. Tente novamente.",
+     "Falha ao enfileirar o processamento no servidor (enqueue_failed)."}
+  end
+
+  def error_response(:staging_failed) do
+    {500, "staging_failed", "Nao foi possivel salvar o arquivo temporariamente no servidor. Tente novamente.",
+     "Falha de gravacao na area temporaria do disco (staging_failed)."}
+  end
+
+  def error_response(reason) do
+    {500, "upload_failed", "Não foi possível receber este arquivo agora. Tente novamente.",
+     "Erro interno ao receber o arquivo (#{inspect_reason(reason)})."}
+  end
+
+  defp inspect_reason(reason) when is_atom(reason), do: Atom.to_string(reason)
+  defp inspect_reason(_reason), do: "unexpected"
 end

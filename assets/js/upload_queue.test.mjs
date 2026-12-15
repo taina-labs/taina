@@ -261,3 +261,56 @@ test("snapshot matches the wire shape and excludes File objects", () => {
   assert.doesNotThrow(() => JSON.stringify(queueSnapshot(queue)));
   assert.equal(Object.hasOwn(queueSnapshot(queue).active[0], "file"), false);
 });
+
+test("failed entries keep optional transport diagnostics", () => {
+  let queue = enqueue(createUploadQueue({ maxConcurrent: 1 }), [["busy.txt", 10]]);
+  queue = activatePending(queue).queue;
+  queue = settleActive(queue, "upload-1", {
+    status: "failed",
+    code: "database_busy",
+    message: "O servidor estava ocupado.",
+    http_status: 503,
+    detail: "Banco ocupado ou indisponivel durante o registro (database_error).",
+    request_id: "req-1",
+  });
+
+  const expected = {
+    id: "upload-1",
+    name: "busy.txt",
+    code: "database_busy",
+    message: "O servidor estava ocupado.",
+    http_status: 503,
+    detail: "Banco ocupado ou indisponivel durante o registro (database_error).",
+    request_id: "req-1",
+  };
+
+  assert.deepEqual(queue.failed[0], { size: 10, ...expected });
+  assert.deepEqual(queueSnapshot(queue).failed, [expected]);
+});
+
+test("failed entries omit invalid optional diagnostics", () => {
+  let queue = enqueue(createUploadQueue({ maxConcurrent: 1 }), [["bad.txt", 10]]);
+  queue = activatePending(queue).queue;
+  queue = settleActive(queue, "upload-1", {
+    status: "failed",
+    code: "upload_failed",
+    message: "Falha.",
+    http_status: 99,
+    detail: "",
+    request_id: 42,
+  });
+
+  assert.deepEqual(queue.failed[0], {
+    id: "upload-1",
+    name: "bad.txt",
+    size: 10,
+    code: "upload_failed",
+    message: "Falha.",
+  });
+  assert.deepEqual(queueSnapshot(queue).failed[0], {
+    id: "upload-1",
+    name: "bad.txt",
+    code: "upload_failed",
+    message: "Falha.",
+  });
+});

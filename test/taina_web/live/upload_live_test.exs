@@ -6,6 +6,7 @@ defmodule TainaWeb.UploadLiveTest do
   import Taina.Fixtures
 
   alias Taina.Config
+  alias Taina.Repo
   alias Taina.Scope
   alias Taina.Ybira
   alias Taina.Ybira.Upload
@@ -206,7 +207,14 @@ defmodule TainaWeb.UploadLiveTest do
     })
 
     assert has_element?(manager, "#upload-manager-pill", "Enviando 1 arquivo, 48%")
-    assert has_element?(manager, "#upload-manager-pill a", "Ver")
+
+    assert has_element?(
+             manager,
+             ~S(#upload-manager-pill a.upload-pill__trigger[href="/documentos/enviar"]),
+             "Ver"
+           )
+
+    assert has_element?(manager, "#upload-manager-pill a.upload-pill__trigger .upload-pill__dot")
 
     render_hook(manager, "upload_queue_state", %{
       active: [],
@@ -225,6 +233,144 @@ defmodule TainaWeb.UploadLiveTest do
     render(manager)
 
     refute has_element?(manager, "#upload-manager-pill")
+  end
+
+  test "accepts float progress percent from the client queue", %{conn: conn, ava: ava} do
+    {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/enviar")
+    manager = upload_manager(lv)
+
+    render_hook(manager, "upload_queue_state", %{
+      active: [
+        %{
+          id: "float-one",
+          name: "foto.jpg",
+          size: 1_000,
+          loaded: 485,
+          total: 1_000,
+          percent: 48.5
+        }
+      ],
+      pending: [],
+      failed: [],
+      quota_error: false
+    })
+
+    assert has_element?(
+             manager,
+             "#upload-active-float-one .progress[role='progressbar'][aria-valuenow='49']"
+           )
+  end
+
+  test "clears the pill and reloads durable truth when the client queue drains", %{
+    conn: conn,
+    scope: scope,
+    ava: ava
+  } do
+    {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos")
+    manager = upload_manager(lv)
+
+    upload = stage_upload(scope, "relato.txt", "relato")
+    render(manager)
+    assert has_element?(manager, "#upload-manager-pill", "Guardando na casa (1)...")
+
+    # Terminal durable state without a PubSub notification: the stale pill only
+    # clears if the client-to-empty transition reloads server truth.
+    assert {:ok, _failed} =
+             upload
+             |> Ecto.Changeset.change(state: :failed, error_code: :storage_quota_exceeded)
+             |> Repo.update()
+
+    render(manager)
+    assert has_element?(manager, "#upload-manager-pill")
+
+    render_hook(manager, "upload_queue_state", %{
+      active: [
+        %{
+          id: "background-one",
+          name: "atas.pdf",
+          size: 100,
+          loaded: 10,
+          total: 100,
+          percent: 10
+        }
+      ],
+      pending: [],
+      failed: [],
+      quota_error: false
+    })
+
+    assert has_element?(manager, "#upload-manager-pill", "Enviando 1 arquivo")
+
+    render_hook(manager, "upload_queue_state", %{
+      active: [],
+      pending: [],
+      failed: [],
+      quota_error: false
+    })
+
+    refute has_element?(manager, "#upload-manager-pill")
+    assert has_element?(manager, "#upload-durable-#{upload.public_id}", "Falhou")
+    assert has_element?(manager, "details.upload-error-details summary", "Ver detalhes")
+    assert has_element?(manager, ".upload-error-details__code", "storage_quota_exceeded")
+
+    assert has_element?(
+             manager,
+             ".upload-error-details__hint",
+             "Limite de armazenamento da comunidade atingido."
+           )
+
+    assert has_element?(manager, ".upload-error-details__ref", "Ref: #{upload.public_id}")
+
+    assert has_element?(
+             manager,
+             "button[phx-hook='Clipboard'][data-copy='#{upload.public_id}']",
+             "Copiar"
+           )
+  end
+
+  test "renders two-tier error details for client failures", %{conn: conn, ava: ava} do
+    {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/enviar")
+    manager = upload_manager(lv)
+
+    render_hook(manager, "upload_queue_state", %{
+      active: [],
+      pending: [],
+      failed: [
+        %{
+          id: "failed-http",
+          name: "video.mov",
+          code: "database_busy",
+          message: "O servidor estava ocupado ao registrar o envio. Tente novamente.",
+          http_status: 503,
+          detail: "Banco ocupado ou indisponivel durante o registro (database_error).",
+          request_id: "req-client-1"
+        }
+      ],
+      quota_error: false
+    })
+
+    assert has_element?(
+             manager,
+             "#upload-failed-failed-http",
+             "O servidor estava ocupado ao registrar o envio. Tente novamente."
+           )
+
+    assert has_element?(manager, "details.upload-error-details summary", "Ver detalhes")
+    assert has_element?(manager, ".upload-error-details__code", "HTTP 503 / database_busy")
+
+    assert has_element?(
+             manager,
+             ".upload-error-details__hint",
+             "Banco ocupado ou indisponivel durante o registro (database_error)."
+           )
+
+    assert has_element?(manager, ".upload-error-details__ref", "Ref: req-client-1")
+
+    assert has_element?(
+             manager,
+             "button[phx-hook='Clipboard'][data-copy='req-client-1']",
+             "Copiar"
+           )
   end
 
   test "keeps the manager mounted and visible on the send screen", %{conn: conn, ava: ava} do
