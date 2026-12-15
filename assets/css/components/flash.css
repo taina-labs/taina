@@ -11,6 +11,8 @@
   flex-direction: column;
   gap: var(--space-2);
   width: min(calc(100% - var(--space-8)), var(--measure-card));
+  /* a camada fixa nao deve bloquear cliques nos elementos ao lado do aviso */
+  pointer-events: none;
 }
 
 .flash {
@@ -19,20 +21,46 @@
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
-  background: var(--surface-raised);
+  background: color-mix(in srgb, var(--surface-raised) 90%, transparent);
   border: var(--border-hairline) solid var(--border-default);
   box-shadow: var(--elevation-soft);
   font-size: var(--font-size-sm);
   width: 100%;
   text-align: left;
+  pointer-events: auto;
+  animation: flash-in 220ms ease-out;
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
 }
 
 .flash--info {
-  border-color: var(--feedback-info);
+  border-color: color-mix(in srgb, var(--feedback-info) 55%, var(--border-default));
+  background: color-mix(in srgb, var(--surface-raised) 90%, var(--feedback-info));
 }
 
 .flash--error {
-  border-color: var(--feedback-error);
+  border-color: color-mix(in srgb, var(--feedback-error) 55%, var(--border-default));
+  background: color-mix(in srgb, var(--surface-raised) 90%, var(--feedback-error));
+}
+
+/* saida suave: o hook FlashAutoDismiss espera esta transicao antes de
+   pedir ao servidor para limpar o aviso */
+.flash--leaving {
+  opacity: 0;
+  transform: translateY(calc(var(--space-2) * -1));
+}
+
+@keyframes flash-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--space-2) * -1));
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .flash .icon {
@@ -63,4 +91,12 @@
 
 .flash__dismiss:hover {
   color: var(--text-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash,
+  .flash--leaving {
+    animation: none;
+    transition: none;
+  }
 }

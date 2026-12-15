@@ -54,7 +54,8 @@ defmodule TainaWeb.CoreComponents do
       id={"flash-#{@kind}"}
       class={"flash flash--#{@kind}"}
       data-kind={@kind}
-      phx-hook={if @kind == :info, do: "FlashAutoDismiss"}
+      data-timeout={if @kind == :error, do: "7000", else: "4000"}
+      phx-hook="FlashAutoDismiss"
     >
       <.icon name={if @kind == :error, do: "alert", else: "info"} size={20} />
       <span

@@ -19,10 +19,10 @@ defmodule TainaWeb.Auth do
 
   use TainaWeb, :verified_routes
 
-  # `redirect/2` e `put_flash/3` existem tanto em `Phoenix.Controller` (conn)
-  # quanto em `Phoenix.LiveView` (socket). Importamos só o lado da conn e
-  # qualificamos o lado do socket para não ficar ambíguo.
-  import Phoenix.Controller, only: [json: 2, put_flash: 3, redirect: 2]
+  # `redirect/2` existe tanto em `Phoenix.Controller` (conn) quanto em
+  # `Phoenix.LiveView` (socket). Importamos só o lado da conn e qualificamos o
+  # lado do socket para não ficar ambíguo.
+  import Phoenix.Controller, only: [json: 2, redirect: 2]
   import Plug.Conn, only: [assign: 3, halt: 1, put_status: 2, send_resp: 3]
 
   alias Phoenix.Component
@@ -72,10 +72,7 @@ defmodule TainaWeb.Auth do
     if socket.assigns.current_scope do
       {:cont, socket}
     else
-      socket =
-        socket
-        |> LiveView.put_flash(:error, "Você precisa entrar para acessar esta página.")
-        |> LiveView.redirect(to: @login_path)
+      socket = LiveView.redirect(socket, to: @login_path)
 
       {:halt, socket}
     end
@@ -90,7 +87,6 @@ defmodule TainaWeb.Auth do
       conn
     else
       conn
-      |> put_flash(:error, "Você precisa entrar para acessar esta página.")
       |> redirect(to: @login_path)
       |> halt()
     end

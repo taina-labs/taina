@@ -24,6 +24,7 @@ defmodule TainaWeb.LoginLiveTest do
 
     assert html =~ "Entre com seu nome na nuvem da sua comunidade."
     assert html =~ "É com ele que você entra."
+    refute has_element?(lv, "#flash-error")
     assert has_element?(lv, ".shell--auth--wide .login-wizard")
     assert has_element?(lv, ".login-wizard__header .auth-title", "Tainá")
     assert has_element?(lv, ".login-wizard__form form#login-form")
@@ -32,6 +33,22 @@ defmodule TainaWeb.LoginLiveTest do
     assert has_element?(lv, ~S(form[action="/login"]))
     assert has_element?(lv, ~S(input[name="username"]))
     assert has_element?(lv, ~S(input[name="password"]))
+  end
+
+  test "quem sai da home chega ao login sem aviso de erro", %{conn: conn} do
+    tekoa_fixture()
+
+    redirect_conn = get(conn, ~p"/")
+
+    assert redirected_to(redirect_conn) == "/login"
+
+    login_html = redirect_conn |> recycle() |> get(~p"/login") |> html_response(200)
+
+    assert login_html =~ "Entre com seu nome na nuvem da sua comunidade."
+    refute login_html =~ ~S(id="flash-error")
+
+    {:ok, lv, _html} = live(conn, ~p"/login")
+    refute has_element?(lv, "#flash-error")
   end
 
   test "sem o aviso de tamanho de senha no login (spec 6.5)", %{conn: conn} do
@@ -75,7 +92,24 @@ defmodule TainaWeb.LoginLiveTest do
     assert html =~ @login_error
     assert html =~ "Confira a senha e tente de novo."
     assert has_element?(lv, ~S(.field--invalid input[name="password"]))
+    assert has_element?(lv, ~S(#flash-error[phx-hook="FlashAutoDismiss"][data-timeout="7000"]))
+    assert has_element?(lv, ".flash__dismiss")
     refute html =~ "Entre com seu nome na nuvem da sua comunidade."
+  end
+
+  test "aviso informativo usa auto-dismiss de 4s", %{conn: conn} do
+    tekoa_fixture()
+
+    {:ok, lv, html} =
+      conn
+      |> init_test_session(%{})
+      |> Phoenix.Controller.fetch_flash([])
+      |> put_flash(:info, "Aviso informativo.")
+      |> live(~p"/login")
+
+    assert html =~ "Aviso informativo."
+    assert has_element?(lv, ~S(#flash-info[phx-hook="FlashAutoDismiss"][data-timeout="4000"]))
+    assert html =~ "Entre com seu nome na nuvem da sua comunidade."
   end
 
   test "outro erro que cai no login (convite vencido) não acende o campo", %{conn: conn} do

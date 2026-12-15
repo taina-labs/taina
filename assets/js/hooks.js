@@ -248,24 +248,88 @@ const DnD = {
 };
 
 // Auto-fecha o flash pelo evento LiveView, sem simular clique ou alterar
-// estilos inline. Cancela o timer se o elemento sair e re-arma se a mensagem mudar.
+// estilos inline. O countdown pausa com hover/foco e retoma com o tempo que
+// faltava (com piso de 1200ms). Sai com a classe flash--leaving para a
+// transicao CSS e so entao pede ao servidor para limpar o aviso.
+const FLASH_LEAVE_MS = 180;
+const FLASH_MIN_RESUME_MS = 1200;
+
 const FlashAutoDismiss = {
   mounted() {
+    this.onMouseEnter = () => this.pause();
+    this.onMouseLeave = () => this.resume();
+    this.onFocusIn = () => this.pause();
+    this.onFocusOut = (event) => {
+      const next = event.relatedTarget;
+      if (!next || !this.el.contains(next)) this.resume();
+    };
+
+    this.el.addEventListener("mouseenter", this.onMouseEnter);
+    this.el.addEventListener("mouseleave", this.onMouseLeave);
+    this.el.addEventListener("focusin", this.onFocusIn);
+    this.el.addEventListener("focusout", this.onFocusOut);
+
     this.arm();
   },
   updated() {
-    // O LiveView reusa o mesmo elemento entre avisos (o id é fixo), então o
-    // timer do aviso anterior já disparou ou foi cancelado: precisa de um novo.
+    // O LiveView reusa o mesmo elemento entre avisos (o id e fixo), entao o
+    // countdown anterior precisa ser descartado e re-armado por inteiro.
+    if (this.el.textContent === this.lastText) return;
     this.arm();
   },
   destroyed() {
+    this.clear();
+    this.el.removeEventListener("mouseenter", this.onMouseEnter);
+    this.el.removeEventListener("mouseleave", this.onMouseLeave);
+    this.el.removeEventListener("focusin", this.onFocusIn);
+    this.el.removeEventListener("focusout", this.onFocusOut);
+  },
+  timeout() {
+    return Number(this.el.dataset.timeout) || 4000;
+  },
+  clear() {
     clearTimeout(this.timer);
+    clearTimeout(this.leaveTimer);
+    this.timer = null;
+    this.leaveTimer = null;
+    this.remaining = null;
+    this.startedAt = null;
+    this.paused = false;
+    this.leaving = false;
   },
   arm() {
+    this.clear();
+    this.lastText = this.el.textContent;
+    this.el.classList.remove("flash--leaving");
+    this.remaining = this.timeout();
+    this.start();
+  },
+  start() {
+    this.startedAt = Date.now();
+    this.timer = setTimeout(() => this.leave(), this.remaining);
+  },
+  pause() {
+    if (this.leaving || this.paused || !this.timer) return;
     clearTimeout(this.timer);
-    this.timer = setTimeout(
+    this.timer = null;
+    this.paused = true;
+    this.remaining = Math.max(0, this.remaining - (Date.now() - this.startedAt));
+  },
+  resume() {
+    if (this.leaving || !this.paused || !this.el.isConnected) return;
+    this.paused = false;
+    this.remaining = Math.max(this.remaining, FLASH_MIN_RESUME_MS);
+    this.start();
+  },
+  leave() {
+    if (this.leaving) return;
+    this.timer = null;
+    this.leaving = true;
+    this.el.classList.add("flash--leaving");
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    this.leaveTimer = setTimeout(
       () => this.pushEvent("lv:clear-flash", { key: this.el.dataset.kind }),
-      Number(this.el.dataset.timeout) || 4000,
+      reduced ? 0 : FLASH_LEAVE_MS,
     );
   },
 };

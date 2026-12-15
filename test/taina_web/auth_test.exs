@@ -56,6 +56,7 @@ defmodule TainaWeb.AuthTest do
 
       assert conn.halted
       assert redirected_to(conn) == "/login"
+      assert is_nil(Phoenix.Flash.get(conn.assigns.flash, :error))
     end
   end
 
@@ -85,6 +86,7 @@ defmodule TainaWeb.AuthTest do
     test "require_authenticated halts and redirects without a session" do
       assert {:halt, socket} = Auth.on_mount(:require_authenticated, %{}, %{}, socket())
       assert socket.redirected == {:redirect, %{to: "/login", status: 302}}
+      assert is_nil(Phoenix.Flash.get(socket.assigns.flash, :error))
     end
   end
 end
