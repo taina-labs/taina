@@ -322,24 +322,43 @@ defmodule TainaWeb.UploadManagerLive do
 
   defp render_state(assigns) do
     active_durable_uploads = active_durable_uploads(assigns.durable_uploads)
+    completed_uploads = Enum.filter(assigns.durable_uploads, &(&1.state == :completed))
 
     active_count = length(assigns.client_active)
     pending_count = length(assigns.client_pending)
     durable_count = length(active_durable_uploads)
 
+    show_post_upload_shortcuts? =
+      assigns.client_active == [] and assigns.client_pending == [] and
+        active_durable_uploads == [] and completed_uploads != []
+
     assigns
     |> assign(:active_durable_uploads, active_durable_uploads)
     |> assign(:has_background_activity?, active_count + pending_count + durable_count > 0)
+    |> assign(:has_completed_media?, Enum.any?(completed_uploads, &media_upload?/1))
     |> assign(
       :has_transfer_activity?,
       active_count + pending_count + length(assigns.client_failed) > 0 or
         assigns.durable_uploads != []
     )
+    |> assign(:show_post_upload_shortcuts?, show_post_upload_shortcuts?)
   end
 
   defp active_durable_uploads(uploads) do
     Enum.filter(uploads, &(&1.state in [:queued, :processing]))
   end
+
+  defp media_upload?(%Upload{file: %{mime: mime}}) when is_binary(mime) do
+    String.starts_with?(mime, "image/") or String.starts_with?(mime, "video/")
+  end
+
+  defp media_upload?(_upload), do: false
+
+  defp completed_file_path(%Upload{state: :completed, file: %{rkey: rkey}}) when is_binary(rkey) do
+    ~p"/documentos/#{rkey}"
+  end
+
+  defp completed_file_path(_upload), do: nil
 
   defp destination_label(%{folder_name: name}) when is_binary(name) do
     gettext("Destino: pasta %{name}", name: name)
@@ -690,8 +709,50 @@ defmodule TainaWeb.UploadManagerLive do
                     upload={upload}
                   />
                 </div>
+                <div :if={file_path = completed_file_path(upload)} class="list-row__actions">
+                  <.link
+                    navigate={file_path}
+                    class="button button--ghost button--sm"
+                    aria-label={gettext("Abrir %{name}", name: upload.filename)}
+                  >
+                    {gettext("Abrir")}
+                  </.link>
+                </div>
               </li>
             </ul>
+
+            <div
+              :if={@show_post_upload_shortcuts?}
+              id="upload-complete-actions"
+              class="upload-complete-actions mt-4"
+              role="region"
+              aria-label={gettext("Próximos passos")}
+            >
+              <.link
+                :if={@route_context.folder_rkey}
+                navigate={~p"/documentos/pasta/#{@route_context.folder_rkey}"}
+                class="button button--primary button--sm"
+              >
+                {gettext("Abrir pasta")}
+              </.link>
+              <.link
+                navigate={~p"/documentos"}
+                class={[
+                  "button",
+                  if(@route_context.folder_rkey, do: "button--secondary", else: "button--primary"),
+                  "button--sm"
+                ]}
+              >
+                {gettext("Ver em Documentos")}
+              </.link>
+              <.link
+                :if={@has_completed_media?}
+                navigate={~p"/galeria"}
+                class="button button--secondary button--sm"
+              >
+                {gettext("Ver na Galeria")}
+              </.link>
+            </div>
 
             <button
               :if={@client_failed != []}

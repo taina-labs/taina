@@ -225,25 +225,41 @@ defmodule TainaWeb.GalleryLiveTest do
   # --- zonas casa/praca (RFC_003 D1/D2) ---
 
   describe "zonas casa/praca" do
-    test "o padrão é o conjunto legível inteiro, sem filtro desenhado", %{
+    test "o padrão é o conjunto inteiro com a barra de origem e o selo da praça", %{
       conn: conn,
       ava: ava,
       scope: scope,
-      first: first
+      first: first,
+      second: second
     } do
       {:ok, _} = Ybira.publicar_file(scope, first.rkey)
 
       {:ok, lv, html} = conn |> log_in(ava) |> live(~p"/galeria")
 
-      # a publicada e a da casa, lado a lado; o board não desenha badge de
-      # zona no tile nem filtro de zona na tela
       assert html =~ "primeira.jpg"
       assert html =~ "segunda.jpg"
-      refute has_element?(lv, ".photo-grid__tag")
+
+      assert has_element?(lv, ~S(.gallery-zones[aria-label="Filtrar por origem"]))
+      assert has_element?(lv, ~S(.gallery-zones__pill--active[aria-current="page"]), "Todas")
+      assert has_element?(lv, ~S(.gallery-zones__pill[href="/galeria?zona=casa"]), "Na casa")
+      assert has_element?(lv, ~S(.gallery-zones__pill[href="/galeria?zona=praca"]), "Na praça")
+
+      # o selo da praça aparece só na foto publicada, nunca na da casa
+      assert has_element?(
+               lv,
+               ~s(#photo-grid a[href="/galeria/#{first.rkey}"] .photo-grid__zone-badge),
+               "Praça"
+             )
+
+      refute has_element?(
+               lv,
+               ~s(#photo-grid a[href="/galeria/#{second.rkey}"] .photo-grid__zone-badge)
+             )
+
       refute has_element?(lv, ".segmented")
     end
 
-    test "?zona=casa mostra só o que está na casa; ?zona=praca, só as publicadas", %{
+    test "a barra filtra a grade e preserva a aba", %{
       conn: conn,
       ava: ava,
       scope: scope,
@@ -251,27 +267,81 @@ defmodule TainaWeb.GalleryLiveTest do
     } do
       {:ok, _} = Ybira.publicar_file(scope, first.rkey)
 
-      {:ok, casa_lv, casa_html} = conn |> log_in(ava) |> live(~p"/galeria?zona=casa")
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/galeria")
 
-      refute casa_html =~ "primeira.jpg"
-      assert casa_html =~ "segunda.jpg"
-      assert has_element?(casa_lv, ~S(.fab[href="/documentos/enviar?return_to=%2Fgaleria%3Fzona%3Dcasa"]))
+      lv |> element(~S(.gallery-zones__pill[href="/galeria?zona=casa"])) |> render_click()
+      assert_patch(lv, ~p"/galeria?zona=casa")
+      assert render(lv) =~ "segunda.jpg"
+      refute render(lv) =~ "primeira.jpg"
+      assert has_element?(lv, ~S(.service-tab-bar__item[aria-current="page"]), "Grade")
+      refute has_element?(lv, ".photo-grid__zone-badge")
+      refute has_element?(lv, ".segmented")
 
-      {:ok, _lv, praca_html} = conn |> log_in(ava) |> live(~p"/galeria?zona=praca")
+      lv |> element(~S(.gallery-zones__pill[href="/galeria?zona=praca"])) |> render_click()
+      assert_patch(lv, ~p"/galeria?zona=praca")
+      assert render(lv) =~ "primeira.jpg"
+      refute render(lv) =~ "segunda.jpg"
+      refute has_element?(lv, ".photo-grid__zone-badge")
 
-      assert praca_html =~ "primeira.jpg"
-      refute praca_html =~ "segunda.jpg"
+      assert has_element?(
+               lv,
+               ~S(.fab[href="/documentos/enviar?return_to=%2Fgaleria%3Fzona%3Dpraca"])
+             )
+
+      lv |> element(~S(.gallery-zones__pill[href="/galeria"])) |> render_click()
+      assert_patch(lv, ~p"/galeria")
+      assert has_element?(lv, ~S(.service-tab-bar__item[aria-current="page"]), "Grade")
+
+      assert has_element?(
+               lv,
+               ~s(#photo-grid a[href="/galeria/#{first.rkey}"] .photo-grid__zone-badge),
+               "Praça"
+             )
     end
 
-    test "a linha do tempo acompanha o filtro da zona", %{conn: conn, ava: ava, scope: scope, first: first} do
+    test "a linha do tempo filtra pela barra e preserva a aba", %{
+      conn: conn,
+      ava: ava,
+      scope: scope,
+      first: first,
+      second: second
+    } do
       {:ok, _} = Ybira.publicar_file(scope, first.rkey)
 
-      {:ok, lv, html} = conn |> log_in(ava) |> live(~p"/galeria/linha-do-tempo?zona=praca")
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/galeria/linha-do-tempo")
 
-      assert has_element?(lv, ~S(.fab[href="/documentos/enviar?return_to=%2Fgaleria%2Flinha-do-tempo%3Fzona%3Dpraca"]))
+      assert has_element?(
+               lv,
+               ~s(#timeline-groups a[href="/galeria/#{first.rkey}"] .photo-grid__zone-badge),
+               "Praça"
+             )
 
-      assert html =~ "primeira.jpg"
-      refute html =~ "segunda.jpg"
+      refute has_element?(
+               lv,
+               ~s(#timeline-groups a[href="/galeria/#{second.rkey}"] .photo-grid__zone-badge)
+             )
+
+      refute has_element?(lv, ".segmented")
+
+      lv
+      |> element(~S(.gallery-zones__pill[href="/galeria/linha-do-tempo?zona=casa"]))
+      |> render_click()
+
+      assert_patch(lv, ~p"/galeria/linha-do-tempo?zona=casa")
+      assert render(lv) =~ "segunda.jpg"
+      refute render(lv) =~ "primeira.jpg"
+      assert has_element?(lv, ~S(.service-tab-bar__item[aria-current="page"]), "Linha do tempo")
+      refute has_element?(lv, ".photo-grid__zone-badge")
+      refute has_element?(lv, ".segmented")
+
+      lv
+      |> element(~S(.gallery-zones__pill[href="/galeria/linha-do-tempo?zona=praca"]))
+      |> render_click()
+
+      assert_patch(lv, ~p"/galeria/linha-do-tempo?zona=praca")
+      assert render(lv) =~ "primeira.jpg"
+      refute render(lv) =~ "segunda.jpg"
+      refute has_element?(lv, ".photo-grid__zone-badge")
     end
   end
 

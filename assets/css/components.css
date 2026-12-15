@@ -52,3 +52,78 @@
   height: 70dvh;
   border: 0;
 }
+
+/* filtro de origem da galeria (Todas, Na casa, Na praça) */
+.gallery-zones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.gallery-zones__pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-control-sm);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  border: var(--border-hairline) solid var(--border-subtle);
+  background: var(--surface-default);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.gallery-zones__pill:hover {
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  border-color: var(--border-default);
+}
+
+.gallery-zones__pill--active {
+  background: color-mix(in srgb, var(--brand-primary) 16%, var(--surface-raised));
+  border-color: color-mix(in srgb, var(--brand-primary) 50%, var(--border-default));
+  color: var(--text-primary);
+}
+
+.gallery-zones__pill:focus-visible {
+  outline: var(--border-thick) solid var(--brand-primary);
+  outline-offset: var(--space-1);
+}
+
+/* selo discreto da praça no tile, só no conjunto inteiro */
+.photo-grid__zone-badge {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 1;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--surface-scrim-strong);
+  border: var(--border-hairline) solid color-mix(in srgb, var(--badge-zone-praca) 45%, transparent);
+  color: var(--text-primary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  pointer-events: none;
+}
+
+/* próximos passos depois que a fila de envio esvazia */
+.upload-complete-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-hairline) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--surface-default);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gallery-zones__pill {
+    transition: none;
+  }
+}

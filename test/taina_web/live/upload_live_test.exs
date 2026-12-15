@@ -177,6 +177,117 @@ defmodule TainaWeb.UploadLiveTest do
     refute has_element?(lv, "#flash-error")
   end
 
+  test "completed upload offers the open link and post-upload document shortcut", %{
+    conn: conn,
+    scope: scope,
+    ava: ava
+  } do
+    upload = complete_upload(scope, "relato.txt", "relato da comunidade")
+
+    {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/enviar")
+    manager = upload_manager(lv)
+
+    assert has_element?(
+             manager,
+             ~s(#upload-durable-#{upload.public_id} a[href="/documentos/#{upload.file.rkey}"]),
+             "Abrir"
+           )
+
+    assert has_element?(manager, "#upload-complete-actions", "Ver em Documentos")
+    refute has_element?(manager, "#upload-complete-actions", "Ver na Galeria")
+  end
+
+  test "completed media upload offers the gallery shortcut", %{
+    conn: conn,
+    scope: scope,
+    ava: ava
+  } do
+    _upload = complete_image_upload(scope, "foto.jpg")
+
+    {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/enviar")
+    manager = upload_manager(lv)
+
+    assert has_element?(manager, "#upload-complete-actions", "Ver em Documentos")
+
+    assert has_element?(
+             manager,
+             ~S(#upload-complete-actions a[href="/galeria"]),
+             "Ver na Galeria"
+           )
+  end
+
+  test "post-upload shortcuts open the destination folder", %{
+    conn: conn,
+    scope: scope,
+    ava: ava
+  } do
+    {:ok, folder} = Ybira.create_folder(scope, %{name: "Atas"})
+    _upload = complete_upload(scope, "ata.txt", "ata da comunidade")
+    path = ~p"/documentos/enviar?#{[pasta: folder.rkey]}"
+
+    {:ok, lv, _html} = conn |> log_in(ava) |> live(path)
+    manager = upload_manager(lv)
+
+    assert has_element?(
+             manager,
+             ~s(#upload-complete-actions a[href="/documentos/pasta/#{folder.rkey}"]),
+             "Abrir pasta"
+           )
+  end
+
+  test "post-upload shortcuts stay hidden while any transfer is active", %{
+    conn: conn,
+    scope: scope,
+    ava: ava
+  } do
+    _completed = complete_upload(scope, "pronto.txt", "pronto")
+    queued = stage_upload(scope, "na-fila.txt", "ainda na fila")
+
+    {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/enviar")
+    manager = upload_manager(lv)
+
+    refute has_element?(manager, "#upload-complete-actions")
+
+    render_hook(manager, "upload_queue_state", %{
+      active: [
+        %{
+          id: "active-one",
+          name: "foto.jpg",
+          size: 1_000,
+          loaded: 500,
+          total: 1_000,
+          percent: 50
+        }
+      ],
+      pending: [],
+      failed: [],
+      quota_error: false
+    })
+
+    refute has_element?(manager, "#upload-complete-actions")
+
+    render_hook(manager, "upload_queue_state", %{
+      active: [],
+      pending: [%{id: "pending-one", name: "ata.txt", size: 120}],
+      failed: [],
+      quota_error: false
+    })
+
+    refute has_element?(manager, "#upload-complete-actions")
+
+    assert :ok = perform_ingest(queued)
+    render(manager)
+
+    render_hook(manager, "upload_queue_state", %{
+      active: [],
+      pending: [],
+      failed: [],
+      quota_error: false
+    })
+
+    assert has_element?(manager, "#upload-complete-actions", "Ver em Documentos")
+  end
+
   test "keeps the outer manager mounted and shows its pill only during background work", %{
     conn: conn,
     scope: scope,
@@ -437,6 +548,17 @@ defmodule TainaWeb.UploadLiveTest do
 
   defp complete_upload(scope, filename, contents) do
     upload = stage_upload(scope, filename, contents)
+    assert :ok = perform_ingest(upload)
+    durable_upload(scope, upload.public_id)
+  end
+
+  defp complete_image_upload(scope, filename) do
+    path = tmp_image_fixture(filename: filename)
+    size = File.stat!(path).size
+
+    assert {:ok, upload} =
+             Uploads.stage_and_enqueue(scope, path, %{filename: filename, size: size})
+
     assert :ok = perform_ingest(upload)
     durable_upload(scope, upload.public_id)
   end

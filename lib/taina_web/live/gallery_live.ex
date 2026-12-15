@@ -12,9 +12,11 @@ defmodule TainaWeb.GalleryLive do
   `/galeria/linha-do-tempo`): a barra de abas vem da casca `service` (fixa no
   pé do celular, fileira sob o cabeçalho no desktop) e não há segmented. A
   zona casa/praca (RFC_003) segue viva na URL (`?zona=casa` / `?zona=praca`;
-  sem parâmetro, o conjunto legível da comunidade), mas os boards não desenham
-  filtro de zona em tela nenhuma: quem chega por link antigo continua lendo o
-  conjunto certo, sem controle a mais na cara.
+  sem parâmetro, o conjunto legível da comunidade), e os boards desenham uma
+  barra calma de filtro por origem ("Todas", "Na casa", "Na praça") acima da
+  grade e da linha do tempo. No conjunto inteiro, as fotos publicadas ganham
+  um selo discreto "Praça" no canto do tile; os filtros casa/praça estreitam a
+  leitura sem selo.
 
   A grade rola em página infinita (`phx-viewport-bottom` + cursor keyset do
   Jaci) com esqueleto `photo_grid` no lugar de spinner, e a linha do tempo
@@ -431,14 +433,21 @@ defmodule TainaWeb.GalleryLive do
     doc: "assigns da tela"
 
   def gallery_content(assigns) do
+    g =
+      assigns.g
+      |> Map.put_new(:return_to, ~p"/galeria")
+      |> Map.put_new(:last_tab, :grid)
+
     assigns =
       assigns
-      |> assign(:g, Map.put_new(assigns.g, :return_to, ~p"/galeria"))
-      |> assign(:grade_count, grade_count(assigns.g))
-      |> assign(:viewer_counter, viewer_counter(assigns.g.photo_ids, assigns.g.viewer_rkey))
+      |> assign(:g, g)
+      |> assign(:grade_count, grade_count(g))
+      |> assign(:viewer_counter, viewer_counter(g.photo_ids, g.viewer_rkey))
 
     ~H"""
     <div :if={@g.live_action == :grid or (@g.live_action == :viewer and @g.last_tab == :grid)} class="mt-4">
+      <.gallery_zone_filter tab={:grid} zona={@g.zona} />
+
       <.skeleton :if={not @g.loaded} kind="photo_grid" count={12} />
 
       <p :if={@grade_count} class="type-caption text-muted mb-2">{@grade_count}</p>
@@ -451,6 +460,12 @@ defmodule TainaWeb.GalleryLive do
           class="photo-grid__item"
           aria-label={photo.nome}
         >
+          <span
+            :if={show_praca_badge?(@g.zona, photo)}
+            class="photo-grid__zone-badge"
+          >
+            {gettext("Praça")}
+          </span>
           <div :if={video?(photo)} class="photo-grid__video">
             <.icon name="play" size={28} />
           </div>
@@ -495,6 +510,8 @@ defmodule TainaWeb.GalleryLive do
     </div>
 
     <div :if={@g.live_action == :timeline or (@g.live_action == :viewer and @g.last_tab == :timeline)} class="mt-4 col gap-5">
+      <.gallery_zone_filter tab={:timeline} zona={@g.zona} />
+
       <div id="timeline-groups" phx-update="stream" class="col gap-5">
         <section :for={{dom_id, group} <- @g.streams.timeline_groups} id={dom_id}>
           <h2 class="type-h3 mb-2">
@@ -507,6 +524,12 @@ defmodule TainaWeb.GalleryLive do
               class="photo-grid__item"
               aria-label={photo.nome}
             >
+              <span
+                :if={show_praca_badge?(@g.zona, photo)}
+                class="photo-grid__zone-badge"
+              >
+                {gettext("Praça")}
+              </span>
               <div :if={video?(photo)} class="photo-grid__video">
                 <.icon name="play" size={28} />
               </div>
@@ -591,4 +614,37 @@ defmodule TainaWeb.GalleryLive do
 
     """
   end
+
+  # Filtro de origem calmo: as três leituras continuam na URL, e cada patch
+  # preserva a aba corrente (grade ou linha do tempo).
+  attr :tab, :atom, required: true, values: [:grid, :timeline]
+  attr :zona, :atom, required: true, values: [:tudo, :casa, :praca]
+
+  def gallery_zone_filter(assigns) do
+    ~H"""
+    <nav class="gallery-zones mb-3" aria-label={gettext("Filtrar por origem")}>
+      <.link
+        :for={{key, label} <- zone_options()}
+        patch={gallery_path(@tab, key)}
+        class={["gallery-zones__pill", @zona == key && "gallery-zones__pill--active"]}
+        aria-current={if @zona == key, do: "page"}
+      >
+        {label}
+      </.link>
+    </nav>
+    """
+  end
+
+  defp zone_options do
+    [
+      {:tudo, gettext("Todas")},
+      {:casa, gettext("Na casa")},
+      {:praca, gettext("Na praça")}
+    ]
+  end
+
+  # O selo só faz sentido no conjunto inteiro: ali a origem da foto não está
+  # dita pelo filtro, e a praça é o que a pessoa precisa reconhecer.
+  defp show_praca_badge?(:tudo, %{zona: :praca}), do: true
+  defp show_praca_badge?(_zona, _photo), do: false
 end
