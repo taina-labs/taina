@@ -228,6 +228,43 @@ defmodule TainaWeb.UI.OverlaysTest do
     refute html =~ ~S(phx-hook="ModalTrap")
   end
 
+  test "actions_menu: scrim cobre o fundo no mobile e acompanha o painel" do
+    html = actions_menu_html()
+    doc = LazyHTML.from_fragment(html)
+
+    scrim = LazyHTML.query(doc, "#actions-test-scrim")
+    assert LazyHTML.attribute(scrim, "class") == ["actions-menu__scrim"]
+    assert LazyHTML.attribute(scrim, "aria-hidden") == ["true"]
+
+    trigger_click =
+      doc
+      |> LazyHTML.query("#actions-test-trigger")
+      |> LazyHTML.attribute("phx-click")
+      |> List.first()
+
+    assert trigger_click =~ "toggle"
+    assert trigger_click =~ "#actions-test-panel"
+    assert trigger_click =~ "#actions-test-scrim"
+    assert trigger_click =~ ~S("display":"flex")
+    assert trigger_click =~ ~S("display":"block")
+    assert trigger_click =~ "toggle_attr"
+    assert trigger_click =~ "aria-expanded"
+
+    close_click =
+      doc
+      |> LazyHTML.query(".actions-menu__close")
+      |> LazyHTML.attribute("phx-click")
+      |> List.first()
+
+    assert close_click =~ "hide"
+    assert close_click =~ "#actions-test-panel"
+    assert close_click =~ "#actions-test-scrim"
+
+    scrim_click = scrim |> LazyHTML.attribute("phx-click") |> List.first()
+    assert scrim_click =~ "hide"
+    assert scrim_click =~ "#actions-test-scrim"
+  end
+
   test "actions_menu: itens com link e com kind danger" do
     items = [
       %{label: "Abrir", icon: "file", navigate: "/documentos/ata"},

@@ -14,6 +14,15 @@
   z-index: 1;
 }
 
+.actions-menu__scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 54;
+  display: none;
+  background: var(--surface-scrim);
+  animation: actions-menu-scrim-in 180ms ease-out;
+}
+
 .actions-menu__panel {
   position: fixed;
   inset-inline: 0;
@@ -28,9 +37,22 @@
   overscroll-behavior: contain;
   padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
   background: var(--surface-raised);
+  border-top: var(--border-hairline) solid var(--border-default);
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   box-shadow: var(--elevation-lifted);
   animation: actions-menu-in 240ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+}
+
+/* puxador do sheet: indica que o painel sobe do pé da tela */
+.actions-menu__panel::before {
+  content: "";
+  align-self: center;
+  width: var(--space-8);
+  height: var(--space-1);
+  margin-top: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--border-default);
+  flex-shrink: 0;
 }
 
 /* cabeçalho do sheet (só no mobile o "Fechar" existe) */
@@ -64,6 +86,7 @@
   font-weight: var(--font-weight-medium);
   color: var(--text-secondary);
   flex-shrink: 0;
+  transition: background-color 140ms ease, transform 140ms ease;
 }
 
 .actions-menu__close:hover {
@@ -85,6 +108,7 @@
   color: var(--text-primary);
   font-size: var(--font-size-md);
   text-align: left;
+  transition: background-color 140ms ease, transform 140ms ease;
 }
 
 .actions-menu__item:hover {
@@ -112,6 +136,14 @@
 /* >= 768: sai do sheet e vira popover de menu, como o Menu (alinhado à
    direita do kebab, nunca estourado de viewport) */
 @media (min-width: 768px) {
+  .actions-menu__scrim {
+    display: none !important;
+  }
+
+  .actions-menu__panel::before {
+    display: none;
+  }
+
   .actions-menu__head {
     display: none;
   }
@@ -129,6 +161,8 @@
     box-shadow: var(--elevation-lifted);
     background: var(--surface-raised);
     border: var(--border-hairline) solid var(--border-default);
+    transform-origin: top right;
+    animation: actions-menu-pop-in 140ms ease-out backwards;
   }
 
   /* o popover encolhe o trilho: sem a barra da casca do sheet, os itens
@@ -142,16 +176,17 @@
     font-size: var(--font-size-sm);
     min-height: var(--size-control-sm);
   }
-
-  .actions-menu__panel,
-  .actions-menu__item {
-    animation: none;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .actions-menu__panel {
+  .actions-menu__panel,
+  .actions-menu__scrim {
     animation: none;
+  }
+
+  .actions-menu__item,
+  .actions-menu__close {
+    transition: none;
   }
 }
 
@@ -164,5 +199,27 @@
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+@keyframes actions-menu-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--space-1) * -1)) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes actions-menu-scrim-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
   }
 }

@@ -18,32 +18,38 @@
 /* zonas (docs / fotos) */
 .badge--praca {
   color: var(--badge-zone-praca);
-  border-color: var(--badge-zone-praca);
+  background: color-mix(in srgb, var(--badge-zone-praca) 12%, var(--surface-raised));
+  border-color: color-mix(in srgb, var(--badge-zone-praca) 38%, var(--border-default));
 }
 
 .badge--casa {
   color: var(--badge-zone-casa);
-  border-color: var(--badge-zone-casa);
+  background: color-mix(in srgb, var(--badge-zone-casa) 12%, var(--surface-raised));
+  border-color: color-mix(in srgb, var(--badge-zone-casa) 38%, var(--border-default));
 }
 
 /* papéis (moradores) */
 .badge--zelador {
   color: var(--badge-role-zelador);
-  border-color: var(--badge-role-zelador);
+  background: color-mix(in srgb, var(--badge-role-zelador) 12%, var(--surface-raised));
+  border-color: color-mix(in srgb, var(--badge-role-zelador) 38%, var(--border-default));
 }
 
 .badge--morador {
   color: var(--badge-role-morador);
-  border-color: var(--badge-role-morador);
+  background: color-mix(in srgb, var(--badge-role-morador) 12%, var(--surface-raised));
+  border-color: color-mix(in srgb, var(--badge-role-morador) 38%, var(--border-default));
 }
 
 /* estados */
 .badge--active {
   color: var(--badge-state-active);
-  border-color: var(--badge-state-active);
+  background: color-mix(in srgb, var(--badge-state-active) 12%, var(--surface-raised));
+  border-color: color-mix(in srgb, var(--badge-state-active) 38%, var(--border-default));
 }
 
 .badge--inactive {
   color: var(--badge-state-inactive);
-  border-color: var(--badge-state-inactive);
+  background: color-mix(in srgb, var(--badge-state-inactive) 12%, var(--surface-raised));
+  border-color: color-mix(in srgb, var(--badge-state-inactive) 38%, var(--border-default));
 }

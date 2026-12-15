@@ -23,6 +23,7 @@ defmodule TainaWeb.UI.Overlays do
     js =
       [to: "##{id}-panel"]
       |> JS.hide()
+      |> JS.hide(to: "##{id}-scrim")
       |> JS.set_attribute({"aria-expanded", "false"}, to: "##{id}-trigger")
 
     if restore_focus?, do: JS.focus(js, to: "##{id}-trigger"), else: js
@@ -71,11 +72,18 @@ defmodule TainaWeb.UI.Overlays do
         aria-expanded="false"
         phx-click={
           JS.toggle(to: "##{@id}-panel", display: "flex")
+          |> JS.toggle(to: "##{@id}-scrim", display: "block")
           |> JS.toggle_attribute({"aria-expanded", "false", "true"})
         }
       >
         <.icon name="kebab" size={20} />
       </button>
+      <div
+        id={"#{@id}-scrim"}
+        class="actions-menu__scrim"
+        aria-hidden="true"
+        phx-click={close_actions_menu(@id, true)}
+      />
       <div id={"#{@id}-panel"} class="actions-menu__panel">
         <div class="actions-menu__head">
           <p :if={@title} class="actions-menu__title">{@title}</p>

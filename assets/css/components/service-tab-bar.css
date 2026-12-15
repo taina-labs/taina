@@ -30,6 +30,7 @@
   min-height: var(--size-touch);
   color: var(--nav-idle);
   font-size: var(--font-size-xs);
+  transition: color 140ms ease, border-color 140ms ease;
 }
 
 .service-tab-bar__item--selected {
@@ -54,7 +55,7 @@
     padding-bottom: 0;
     gap: var(--space-6);
     align-items: center;
-    padding: 0 var(--space-4);
+    padding: 0 var(--space-6);
     background: transparent;
     border-top: 0;
     border-bottom: var(--border-hairline) solid var(--border-subtle);
@@ -76,5 +77,11 @@
   .service-tab-bar__item--selected {
     color: var(--text-primary);
     border-bottom-color: var(--nav-selected);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .service-tab-bar__item {
+    transition: none;
   }
 }
