@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.13.0](https://github.com/taina-labs/taina/compare/v0.12.0...v0.13.0) (2026-12-15)
+
+
+### Features
+
+* **gallery,uploads:** add zone filter and visibility in gallery plus post-upload shortcuts ([6213923](https://github.com/taina-labs/taina/commit/621392398464a1944b4b8d1291d3706b65a7b89f))
+
+
+### Bug Fixes
+
+* **auth,ui:** drop unprompted login flash and auto-dismiss toasts with hover pause and motion ([5bd7b1d](https://github.com/taina-labs/taina/commit/5bd7b1da0c2ecdf1e7f6e342be8a1fc94521a6e3))
+* **repo,web:** enable sqlite wal and busy_timeout in prod, use deferred reads, and serve digested manifest ([6201828](https://github.com/taina-labs/taina/commit/62018287c50355632dc8a327fd599aa9eaaeb6cb))
+* **uploads:** make upload pill clickable, hide mobile FAB during active uploads, and add two-tier error details ([5fd65ca](https://github.com/taina-labs/taina/commit/5fd65cafb6b0f080ecc809e7b52080d9d244f410))
+
+
+### Styles
+
+* **ui:** refine menus, list surfaces, badges, photo grid, and desktop tab alignment ([ebe6f9e](https://github.com/taina-labs/taina/commit/ebe6f9e5d1718d7631c0a72d0c3482e596ffdb28))
+
 ## [0.12.0](https://github.com/taina-labs/taina/compare/v0.11.0...v0.12.0) (2026-12-04)
 
 
