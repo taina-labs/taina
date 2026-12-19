@@ -187,7 +187,11 @@ defmodule TainaWeb.SaudeLiveTest do
     refute has_element?(lv, ~S(button[phx-click="run_backup"]))
   end
 
-  test "disco acabando é atenção: ícone e palavra junto, nunca alarme", %{conn: conn, tekoa: tekoa, morador: morador} do
+  test "disco acabando é atenção: ícone e palavra junto, nunca alarme", %{
+    conn: conn,
+    tekoa: tekoa,
+    morador: morador
+  } do
     Repo.with_tekoa(tekoa.public_id, fn ->
       {:ok, tekoa |> Changeset.change(storage_used_bytes: tekoa.storage_quota_bytes) |> Repo.update!()}
     end)
@@ -217,6 +221,139 @@ defmodule TainaWeb.SaudeLiveTest do
     assert render(lv) == html
   end
 
+  test "backup atrasado aparece em atenção com o agendamento que não rodou", %{conn: _conn} do
+    backup = %{
+      state: :ok,
+      at: now(),
+      bytes: 512,
+      count: 1,
+      total_bytes: 512,
+      overdue?: true,
+      schedule: "0 4 * * *",
+      next_at: nil,
+      keep_last: 7,
+      max_age_days: 0
+    }
+
+    html = saude_body_html(zelador?: false, zeladores: ["Ana"], backup: backup)
+
+    assert html =~ "Backup atrasado"
+    assert html =~ "status-line--attention"
+    assert html =~ "O agendamento esperado não rodou."
+  end
+
+  test "falha recente no mural vira problema e a cópia anterior continua salva", %{conn: _conn} do
+    archive_at = now()
+    failed_at = DateTime.shift(archive_at, minute: 1)
+
+    backup = %{
+      state: :ok,
+      at: archive_at,
+      bytes: 512,
+      count: 1,
+      total_bytes: 512,
+      overdue?: false,
+      schedule: "0 4 * * *",
+      next_at: nil,
+      keep_last: 7,
+      max_age_days: 0
+    }
+
+    html =
+      saude_body_html(
+        zelador?: false,
+        zeladores: ["Ana"],
+        backup: backup,
+        latest_backup_event: %{tipo: "backup_failed", inserted_at: failed_at}
+      )
+
+    assert html =~ "Último backup falhou"
+    assert html =~ "status-line--problem"
+    assert html =~ "A tentativa recente falhou."
+    assert html =~ "continua salva"
+  end
+
+  test "tarefas em andamento aparecem no detalhe e no botão do zelador", %{conn: _conn} do
+    Application.put_env(:taina, :backup, enabled: true, dir: backup_dir())
+
+    html =
+      saude_body_html(
+        zelador?: true,
+        zeladores: ["Ana"],
+        backup: %{state: :ok, at: now(), bytes: 100, overdue?: false},
+        jobs: %{backups: 1, renditions: 2}
+      )
+
+    assert html =~ "backup em andamento"
+    assert html =~ "preparando 2 miniaturas"
+    assert html =~ "Em andamento:"
+    assert html =~ "Backup em andamento"
+    assert html =~ ~S(aria-busy="true")
+    assert html =~ "disabled"
+  end
+
+  test "clicar em fazer backup já mostra andamento quando a fila segura o trabalho", %{
+    conn: conn,
+    zelador: zelador
+  } do
+    Application.put_env(:taina, :backup, enabled: true, dir: backup_dir())
+
+    {:ok, lv, _html} = conn |> log_in(zelador) |> live(~p"/saude")
+    assert has_element?(lv, ~S(button[phx-click="run_backup"]), "Fazer backup agora")
+
+    Oban.Testing.with_testing_mode(:manual, fn ->
+      :sys.replace_state(lv.pid, fn state ->
+        Process.put(:oban_testing, :manual)
+        state
+      end)
+
+      lv |> element(~S(button[phx-click="run_backup"])) |> render_click()
+
+      assert has_element?(lv, ~S(button[aria-busy="true"]), "Backup em andamento")
+      assert has_element?(lv, ~S(button[disabled]))
+    end)
+  end
+
+  test "rotina de backup, atalhos da caixa e detalhes de espaço e versão", %{conn: _conn} do
+    backup = %{
+      state: :ok,
+      at: now(),
+      bytes: 2_048,
+      count: 2,
+      total_bytes: 4_096,
+      overdue?: false,
+      schedule: "0 4 * * *",
+      next_at: nil,
+      keep_last: 3,
+      max_age_days: 0
+    }
+
+    html =
+      saude_body_html(
+        zelador?: false,
+        zeladores: ["Ana"],
+        backup: backup,
+        stats: %{used_bytes: 100 * 1024 * 1024, quota_bytes: @gb},
+        active_members_count: 3
+      )
+
+    assert html =~ "ROTINA DE BACKUP"
+    assert html =~ "Frequência"
+    assert html =~ "Todo dia às 01:00"
+    assert html =~ "Cópias guardadas"
+    assert html =~ "2 cópias"
+    assert html =~ "Mantém as últimas 3 cópias"
+    assert html =~ "Onde fica"
+    assert html =~ "Cópia local nesta caixa, sem criptografia."
+    assert html =~ "DA CAIXA E DA COMUNIDADE"
+    assert html =~ ~S(href="/moradores")
+    assert html =~ ~S(href="/armazenamento")
+    assert html =~ ~S(href="/mural")
+    assert html =~ "3 pessoas na comunidade"
+    assert html =~ "100 MB de 1,0 GB usados"
+    assert html =~ "Versão 0.2.0 instalada."
+  end
+
   defp saude_body_html(opts) do
     painel =
       %{
@@ -224,7 +361,10 @@ defmodule TainaWeb.SaudeLiveTest do
         backup: Keyword.fetch!(opts, :backup),
         update_status: Keyword.get(opts, :update_status, %{running: "0.2.0", result: :up_to_date}),
         zelador?: Keyword.fetch!(opts, :zelador?),
-        zeladores: Keyword.fetch!(opts, :zeladores)
+        zeladores: Keyword.fetch!(opts, :zeladores),
+        jobs: Keyword.get(opts, :jobs, %{}),
+        latest_backup_event: Keyword.get(opts, :latest_backup_event),
+        active_members_count: Keyword.get(opts, :active_members_count, 0)
       }
 
     render_component(&TainaWeb.SaudeLive.saude_body/1, %{load_error: false, painel: painel})

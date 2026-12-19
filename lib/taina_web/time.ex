@@ -42,7 +42,8 @@ defmodule TainaWeb.Time do
   @doc "Hoje, na data local da comunidade."
   def local_today, do: local_date(DateTime.utc_now())
 
-  defp local_offset_hours do
+  @doc "Deslocamento UTC configurado para a comunidade, em horas."
+  def local_offset_hours do
     Application.get_env(:taina, :community_utc_offset, @default_utc_offset_hours)
   end
 

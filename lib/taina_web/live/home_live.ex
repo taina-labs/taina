@@ -36,8 +36,8 @@ defmodule TainaWeb.HomeLive do
     # a tela não renderiza.
     {:ok,
      socket
-     |> assign(:page_title, gettext("Início"))
-     |> assign(:hub, load_hub(socket.assigns.current_scope))}
+     |> assign(:hub, load_hub(socket.assigns.current_scope))
+     |> assign(:page_title, gettext("Início"))}
   end
 
   @impl true
@@ -86,10 +86,16 @@ defmodule TainaWeb.HomeLive do
     )
   end
 
-  defp community_rows(members, events, storage, resource_names) do
+  defp community_rows(members, events, storage, resource_names, latest_backup_event) do
     actor_names = Map.new(members, &{&1.public_id, person_name(&1)})
     names = %{actors: actor_names, resources: resource_names}
-    summary = Saude.summary_line(%{storage: storage, backup: Backup.status()})
+
+    summary =
+      Saude.summary_line(%{
+        storage: storage,
+        backup: Backup.status(),
+        latest_backup_event: latest_backup_event
+      })
 
     [
       %{mark: "mural", title: gettext("Mural"), meta: mural_meta(events, names), path: ~p"/mural"},
@@ -132,7 +138,13 @@ defmodule TainaWeb.HomeLive do
           {:error, _reason} -> %{}
         end
 
-      {:ok, community_rows(members, events, storage, resource_names)}
+      latest_backup_event =
+        case Maraca.latest_backup_event(scope) do
+          {:ok, event} -> event
+          {:error, _reason} -> nil
+        end
+
+      {:ok, community_rows(members, events, storage, resource_names, latest_backup_event)}
     end
   end
 

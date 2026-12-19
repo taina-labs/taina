@@ -120,6 +120,9 @@ defmodule Taina.Maraca do
   """
   defdelegate invite_status(token), to: Invites
 
+  @doc "O evento mais recente de backup concluido ou falhado no mural da comunidade."
+  defdelegate latest_backup_event(scope), to: Events
+
   @doc """
   Os dispositivos de quem esta agindo, do mais recente para o mais antigo. A
   listagem e da propria pessoa: a zeladora revoga o dispositivo de outra, mas

@@ -95,7 +95,9 @@ defmodule Taina.Ybira.Storage do
   def pending_job_counts do
     %{
       renditions: count_pending_jobs("Taina.Ybira.Workers.Rendition"),
-      trash_purge: count_pending_jobs("Taina.Ybira.Workers.PurgeTrash")
+      trash_purge: count_pending_jobs("Taina.Ybira.Workers.PurgeTrash"),
+      backups: count_pending_jobs("Taina.Nhaman.Workers.Backup"),
+      ingest: count_pending_jobs("Taina.Ybira.Workers.Ingest")
     }
   end
 

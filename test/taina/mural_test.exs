@@ -129,6 +129,35 @@ defmodule Taina.MuralTest do
     end
   end
 
+  describe "latest_backup_event/1" do
+    setup do
+      tekoa = tekoa_fixture()
+      ava = active_ava_fixture(tekoa, %{display_name: "Ana"})
+
+      %{scope: Scope.new(ava, tekoa)}
+    end
+
+    test "devolve nil quando ainda nao houve backup", %{scope: scope} do
+      :ok = Maraca.record_event(scope, :quota_changed, %{"to" => 1})
+
+      assert {:ok, nil} = Maraca.latest_backup_event(scope)
+    end
+
+    test "devolve o backup mais recente entre concluido e falhado", %{scope: scope} do
+      :ok = Maraca.record_system_event(:backup_succeeded, %{})
+      :ok = Maraca.record_system_event(:backup_failed, %{})
+
+      assert {:ok, %{tipo: "backup_failed"}} = Maraca.latest_backup_event(scope)
+    end
+
+    test "ignora eventos que nao sao de backup", %{scope: scope} do
+      :ok = Maraca.record_system_event(:backup_succeeded, %{})
+      :ok = Maraca.record_event(scope, :quota_changed, %{"to" => 1})
+
+      assert {:ok, %{tipo: "backup_succeeded"}} = Maraca.latest_backup_event(scope)
+    end
+  end
+
   describe "atos do dia a dia deixam entrada na cadeia" do
     setup do
       tekoa = tekoa_fixture()

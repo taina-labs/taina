@@ -7,12 +7,14 @@ defmodule TainaWeb.HomeLiveTest do
   contexto não falham de propósito no teste).
   """
 
-  use TainaWeb.ConnCase, async: true
+  # Mudar a configuração global de backup exige testes sem async.
+  use TainaWeb.ConnCase, async: false
 
   import Phoenix.LiveViewTest
   import Taina.Fixtures
 
   alias Taina.Maraca
+  alias Taina.Nhaman.Backup
   alias Taina.Scope
   alias Taina.Ybira
   alias TainaWeb.HomeLive
@@ -155,6 +157,36 @@ defmodule TainaWeb.HomeLiveTest do
     assert html =~ "1,0 KB de 1,0 MB usados"
     refute html =~ "Nada recente"
     refute html =~ file.nome
+  end
+
+  test "hub mostra a falha recente do backup na Saúde da comunidade", %{conn: conn} do
+    original = Application.fetch_env!(:taina, :backup)
+    on_exit(fn -> Application.put_env(:taina, :backup, original) end)
+
+    dir = Path.join(System.tmp_dir!(), "taina_home_test_#{System.unique_integer([:positive])}")
+    File.mkdir_p!(dir)
+    on_exit(fn -> File.rm_rf(dir) end)
+
+    archive_at = DateTime.utc_now() |> DateTime.truncate(:second) |> DateTime.shift(minute: -1)
+    File.write!(Path.join(dir, Backup.archive_filename(archive_at)), "archive")
+
+    Application.put_env(:taina, :backup,
+      enabled: true,
+      dir: dir,
+      schedule: "0 4 * * *",
+      keep_last: 7,
+      max_age_days: 0
+    )
+
+    tekoa = tekoa_fixture()
+    ana = zelador_fixture(tekoa, %{display_name: "Ana"})
+    :ok = Maraca.record_system_event(:backup_failed, %{})
+
+    {:ok, lv, _html} = conn |> log_in(ana) |> live(~p"/")
+
+    assert lv
+           |> element(".list-row--civic", "Saúde da comunidade")
+           |> render() =~ "Último backup falhou"
   end
 
   defp community_row(title) do

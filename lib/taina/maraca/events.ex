@@ -7,6 +7,7 @@ defmodule Taina.Maraca.Events do
   alias Taina.Repo
   alias Ypy.Maraca.Ava
   alias Ypy.Maraca.Tekoa
+  alias Ypy.Mural.Entry
   alias Ypy.Mural.Store, as: MuralStore
 
   require Logger
@@ -29,7 +30,7 @@ defmodule Taina.Maraca.Events do
 
     Repo.with_scope(scope, fn ->
       query =
-        from(e in Ypy.Mural.Entry,
+        from(e in Entry,
           where: e.tekoa_id == ^scope.tekoa.id,
           where: e.tipo in ^@public_event_types,
           order_by: [desc: e.seq]
@@ -48,6 +49,23 @@ defmodule Taina.Maraca.Events do
       else
         {:ok, %{events: rows, next_offset: nil}}
       end
+    end)
+  end
+
+  @doc "O evento mais recente de backup concluido ou falhado no mural da comunidade."
+  def latest_backup_event(%Ypy.Scope{} = scope) do
+    Repo.with_scope(scope, fn ->
+      entry =
+        Repo.one(
+          from(e in Entry,
+            where: e.tekoa_id == ^scope.tekoa.id,
+            where: e.tipo in ["backup_succeeded", "backup_failed"],
+            order_by: [desc: e.seq],
+            limit: 1
+          )
+        )
+
+      {:ok, entry}
     end)
   end
 

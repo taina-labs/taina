@@ -24,9 +24,10 @@ defmodule TainaWeb.API.Serializer do
 
   @type access_target_input :: %{owner: Ava.t(), rkey: String.t(), nome: String.t()}
   @type backup_result :: %{
-          state: Taina.Nhaman.Backup.status_state(),
-          at: DateTime.t() | nil,
-          bytes: non_neg_integer() | nil
+          required(:state) => Taina.Nhaman.Backup.status_state(),
+          required(:at) => DateTime.t() | nil,
+          required(:bytes) => non_neg_integer() | nil,
+          optional(atom()) => term()
         }
   @type concessao :: Concessao.t()
   @type counts_by_kind :: %{
@@ -38,7 +39,12 @@ defmodule TainaWeb.API.Serializer do
   @type device_token :: DeviceToken.t()
   @type file :: File.t()
   @type folder :: Folder.t()
-  @type job_counts :: %{renditions: non_neg_integer(), trash_purge: non_neg_integer()}
+  @type job_counts :: %{
+          required(:renditions) => non_neg_integer(),
+          required(:trash_purge) => non_neg_integer(),
+          optional(:backups) => non_neg_integer(),
+          optional(:ingest) => non_neg_integer()
+        }
   @type json_object :: %{optional(String.t()) => term()}
   @type pedido :: Pedido.t()
   @type public_id :: String.t()
