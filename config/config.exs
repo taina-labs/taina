@@ -33,7 +33,16 @@ config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
   metadata:
     [:request_id, :path, :file_id, :reason, :errors, :bytes, :event_type, :event_id] ++
-      [:blob_cid, :failed, :terminal_staging_cleaned, :orphan_files_cleaned, :cleanup_errors]
+      [
+        :blob_cid,
+        :failed,
+        :terminal_staging_cleaned,
+        :orphan_files_cleaned,
+        :cleanup_errors,
+        :deleted,
+        :kept,
+        :freed_bytes
+      ]
 
 # Configure Phoenix to use the native JSON library
 config :phoenix, :json_library, JSON
@@ -43,7 +52,9 @@ config :phoenix, :json_library, JSON
 #   - BlobGc processa a fila do GC diferido de blobs (hora em hora): apaga do
 #     disco o CID que nenhum arquivo referencia mais; a fila nasce no expurgo
 #     da lixeira, com uma hora de graça para a dedup (ver Taina.Ybira.BlobGc).
-#   - Backup faz snapshot do SQLite (VACUUM INTO) + arquivo do storage (04:00).
+#   - Backup faz snapshot do SQLite (VACUUM INTO) + arquivo do storage. O
+#     horario vem de `config :taina, :backup, :schedule` (padrao `0 4 * * *`)
+#     e Taina.Nhaman.Workers.Backup entra no cron no boot (ver Taina.Application).
 #     É no-op até habilitar `config :taina, :backup, enabled: true`
 #     (ver Taina.Nhaman.Backup).
 # O engine `Lite` e o do SQLite (fila e eleicao de lider nao dependem de
@@ -54,14 +65,12 @@ config :taina, Oban,
   queues: [default: 1, uploads_small: 2, uploads_large: 1, renditions: 1, backups: 1],
   lifeline: [rescue_after: {1, :hour}],
   pruner: [max_age: {7, :day}],
-  plugins: [
-    {Oban.Plugins.Cron,
-     crontab: [
-       {"0 3 * * *", Taina.Ybira.Workers.PurgeTrash},
-       {"0 * * * *", Taina.Ybira.Workers.BlobGc},
-       {"15 * * * *", Taina.Ybira.Workers.UploadMaintenance},
-       {"0 4 * * *", Taina.Nhaman.Workers.Backup}
-     ]}
+  cron: [
+    crontab: [
+      {"0 3 * * *", Taina.Ybira.Workers.PurgeTrash},
+      {"0 * * * *", Taina.Ybira.Workers.BlobGc},
+      {"15 * * * *", Taina.Ybira.Workers.UploadMaintenance}
+    ]
   ]
 
 # Configures the endpoint
@@ -79,8 +88,13 @@ config :taina, TainaWeb.Endpoint,
 config :taina, TainaWeb.Gettext, default_locale: "pt_BR"
 
 # Backup desabilitado por padrao (a tarefa agendada vira no-op). O instalador /
-# admin configura `backup_enabled` e o destino em `taina.conf`.
-config :taina, :backup, enabled: false
+# admin configura `backup_enabled`, o destino, o agendamento e a retencao em
+# `taina.conf`.
+config :taina, :backup,
+  enabled: false,
+  schedule: "0 4 * * *",
+  keep_last: 7,
+  max_age_days: 0
 
 # Verificacao de atualizacao desligada por padrao (soberana, RFC_003 D6): a
 # caixa nao conversa com a internet por conta propria. Quem opera configura

@@ -30,6 +30,9 @@
       "storage_dir = /app/storage"
       "backup_dir = /app/backups"
       "backup_enabled = ${lib.boolToString cfg.backup.enable}"
+      "backup_schedule = ${cfg.backup.schedule}"
+      "backup_keep_last = ${toString cfg.backup.keepLast}"
+      "backup_max_age_days = ${toString cfg.backup.maxAgeDays}"
       "update_check = ${lib.boolToString cfg.updateCheck}"
     ]
     ++ mapAttrsToList (key: value: "${key} = ${value}") cfg.settings;
@@ -48,6 +51,9 @@
     "storage_dir"
     "backup_dir"
     "backup_enabled"
+    "backup_schedule"
+    "backup_keep_last"
+    "backup_max_age_days"
     "update_check"
   ];
   collisions = builtins.filter (key: builtins.hasAttr key cfg.settings) deploymentKeys;
@@ -108,7 +114,25 @@ in {
       type = types.path;
       default = "/var/lib/taina-backups";
     };
-    backup.enable = mkEnableOption "scheduled backups";
+    backup = {
+      enable = mkEnableOption "scheduled backups";
+      schedule = mkOption {
+        type = types.str;
+        default = "0 4 * * *";
+        example = "0 */6 * * *";
+        description = "UTC cron schedule for automatic backups.";
+      };
+      keepLast = mkOption {
+        type = types.int;
+        default = 7;
+        description = "Maximum number of backup archives to retain after automatic backups (0 = unlimited).";
+      };
+      maxAgeDays = mkOption {
+        type = types.int;
+        default = 0;
+        description = "Maximum age in days for retained backup archives after automatic backups (0 = disabled).";
+      };
+    };
     updateCheck = mkOption {
       type = types.bool;
       default = false;
@@ -150,6 +174,14 @@ in {
         {
           assertion = cfg.maxConcurrentUploads > 0;
           message = "services.taina.maxConcurrentUploads must be positive.";
+        }
+        {
+          assertion = cfg.backup.keepLast >= 0;
+          message = "services.taina.backup.keepLast must be non-negative.";
+        }
+        {
+          assertion = cfg.backup.maxAgeDays >= 0;
+          message = "services.taina.backup.maxAgeDays must be non-negative.";
         }
       ];
 

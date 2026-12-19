@@ -24,7 +24,12 @@ let
           backupDir = "/zdata/backups/taina";
           maxBlobSize = 104857600;
           maxConcurrentUploads = 3;
-          backup.enable = true;
+          backup = {
+            enable = true;
+            schedule = "0 2 * * *";
+            keepLast = 14;
+            maxAgeDays = 30;
+          };
         };
       }
     ];
@@ -55,6 +60,9 @@ in
     assert nixpkgs.lib.hasInfix "data_dir = /data" (builtins.readFile confFile);
     assert nixpkgs.lib.hasInfix "max_blob_size = 104857600" (builtins.readFile confFile);
     assert nixpkgs.lib.hasInfix "max_concurrent_uploads = 3" (builtins.readFile confFile);
+    assert nixpkgs.lib.hasInfix "backup_schedule = 0 2 * * *" (builtins.readFile confFile);
+    assert nixpkgs.lib.hasInfix "backup_keep_last = 14" (builtins.readFile confFile);
+    assert nixpkgs.lib.hasInfix "backup_max_age_days = 30" (builtins.readFile confFile);
     assert config.users.users.taina.uid == 993;
     assert config.users.groups.taina.gid == 993;
     assert nixpkgs.lib.hasInfix "mountpoint -q /zdata" config.systemd.services.taina.preStart;

@@ -3,6 +3,11 @@ defmodule Taina.Config do
 
   @behaviour Config.Provider
 
+  alias Oban.Cron.Expression
+
+  @default_backup_keep_last 7
+  @default_backup_max_age_days 0
+  @default_backup_schedule "0 4 * * *"
   @default_max_blob_size 2 * 1024 * 1024 * 1024
   @default_max_concurrent_uploads 10
   @max_integer 9_223_372_036_854_775_807
@@ -18,12 +23,18 @@ defmodule Taina.Config do
             storage_dir: "/app/storage",
             backup_dir: "/app/backups",
             backup_enabled: true,
+            backup_schedule: @default_backup_schedule,
+            backup_keep_last: @default_backup_keep_last,
+            backup_max_age_days: @default_backup_max_age_days,
             update_check: false,
             secret_key_base_file: nil
 
   @keys ~W(
     backup_dir
     backup_enabled
+    backup_keep_last
+    backup_max_age_days
+    backup_schedule
     bind_ip
     data_dir
     hostname
@@ -56,6 +67,12 @@ defmodule Taina.Config do
   backup_dir = /app/backups
 
   backup_enabled = true
+  # Cron expression in UTC for automatic backups (default: daily at 04:00 UTC).
+  backup_schedule = 0 4 * * *
+  # Maximum number of backup archives to keep after an automatic backup (0 = unlimited).
+  backup_keep_last = 7
+  # Maximum age in days for backup archives after an automatic backup (0 = disabled).
+  backup_max_age_days = 0
   update_check = false
 
   # Optional. Defaults to DATA_DIR/secret_key_base.
@@ -173,7 +190,13 @@ defmodule Taina.Config do
         max_blob_size: settings.max_blob_size,
         max_concurrent_uploads: settings.max_concurrent_uploads
       ],
-      backup: [enabled: settings.backup_enabled, dir: settings.backup_dir],
+      backup: [
+        enabled: settings.backup_enabled,
+        dir: settings.backup_dir,
+        schedule: settings.backup_schedule,
+        keep_last: settings.backup_keep_last,
+        max_age_days: settings.backup_max_age_days
+      ],
       update_check: [enabled: settings.update_check],
       data_dir: settings.data_dir,
       config: settings
@@ -191,6 +214,15 @@ defmodule Taina.Config do
   defp build_line("", _value), do: {:error, :invalid_line}
   defp build_line(_key, ""), do: {:error, :missing_value}
   defp build_line(key, value), do: {:ok, key, value}
+
+  defp cron_schedule(values, key) do
+    raw = value(values, key, @default_backup_schedule)
+
+    case Expression.parse(raw) do
+      {:ok, %Expression{reboot?: false}} -> {:ok, raw}
+      _other -> {:error, invalid_value(values, key)}
+    end
+  end
 
   defp enum(values, key, allowed) do
     current = value(values, key)
@@ -264,6 +296,9 @@ defmodule Taina.Config do
     scheme = fetch(file, "url_scheme", "https")
 
     defaults = %{
+      "backup_keep_last" => {to_string(@default_backup_keep_last), nil},
+      "backup_max_age_days" => {to_string(@default_backup_max_age_days), nil},
+      "backup_schedule" => {@default_backup_schedule, nil},
       "url_port" => {if(scheme == "http", do: "80", else: "443"), nil},
       "max_blob_size" => {to_string(@default_max_blob_size), nil},
       "max_concurrent_uploads" => {to_string(@default_max_concurrent_uploads), nil}
@@ -282,6 +317,9 @@ defmodule Taina.Config do
          {:ok, storage_dir} <- required(values, "storage_dir"),
          {:ok, backup_dir} <- required(values, "backup_dir"),
          {:ok, backup_enabled} <- boolean(values, "backup_enabled", true),
+         {:ok, backup_schedule} <- cron_schedule(values, "backup_schedule"),
+         {:ok, backup_keep_last} <- integer(values, "backup_keep_last", 0, 10_000),
+         {:ok, backup_max_age_days} <- integer(values, "backup_max_age_days", 0, 3_650),
          {:ok, update_check} <- boolean(values, "update_check", false) do
       {:ok,
        %__MODULE__{
@@ -296,6 +334,9 @@ defmodule Taina.Config do
          storage_dir: storage_dir,
          backup_dir: backup_dir,
          backup_enabled: backup_enabled,
+         backup_schedule: backup_schedule,
+         backup_keep_last: backup_keep_last,
+         backup_max_age_days: backup_max_age_days,
          update_check: update_check,
          secret_key_base_file: value(values, "secret_key_base_file")
        }}
