@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.14.0](https://github.com/taina-labs/taina/compare/v0.13.0...v0.14.0) (2026-12-19)
+
+
+### Features
+
+* **backup:** add atomic archive writes, safe retention pruning, and CLI commands ([3376fdf](https://github.com/taina-labs/taina/commit/3376fdf7676c235d819f1145779b6f83d49b0155))
+* **backup:** add schedule and retention config with dynamic Oban cron ([2531027](https://github.com/taina-labs/taina/commit/25310276cf38096a8644d2f4fd0bc00845ebda6c))
+* **saude:** surface overdue and failed backups with transparent system details ([e443b3f](https://github.com/taina-labs/taina/commit/e443b3fb220450d0a7daf49f587bcdc32987ce3c))
+
+
+### Bug Fixes
+
+* **pwa,ui:** apply safe-area insets across headers, layouts, and overlays ([acc8d4a](https://github.com/taina-labs/taina/commit/acc8d4ad6f857d0c6b77168757990156578c9809))
+* **ui:** align breadcrumbs with single-line truncation and class merging ([c4a890c](https://github.com/taina-labs/taina/commit/c4a890c4e86920303aefba448c38339af34e10b2))
+
+
+### Miscellaneous Chores
+
+* sync taina.conf.example from docker/local ([ebe0955](https://github.com/taina-labs/taina/commit/ebe0955048d43b48befdfb2253c6d3eb27636a6e))
+* sync taina.conf.example from docker/local ([1813dd6](https://github.com/taina-labs/taina/commit/1813dd6caf3f82e656839f776dcbfbf3656f4537))
+
 ## [0.13.0](https://github.com/taina-labs/taina/compare/v0.12.0...v0.13.0) (2026-12-15)
 
 
