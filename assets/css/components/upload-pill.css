@@ -2,9 +2,12 @@
 .upload-pill {
   position: fixed;
   z-index: 20;
-  right: var(--space-5);
-  bottom: var(--space-5);
-  max-width: calc(100vw - var(--space-4) - var(--space-4));
+  right: calc(var(--space-5) + env(safe-area-inset-right, 0px));
+  bottom: calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+  max-width: calc(
+    100vw - var(--space-5) - var(--space-5) - env(safe-area-inset-left, 0px) -
+      env(safe-area-inset-right, 0px)
+  );
   border: var(--border-hairline) solid var(--border-subtle);
   border-radius: var(--radius-pill);
   background: var(--surface-raised);
@@ -150,8 +153,16 @@
 
 @media (max-width: 767.98px) {
   .upload-pill {
-    right: var(--space-4);
-    bottom: calc(var(--size-nav-mobile) + var(--space-3) + env(safe-area-inset-bottom));
+    right: calc(var(--space-4) + env(safe-area-inset-right, 0px));
+    bottom: calc(var(--size-nav-mobile) + var(--space-3) + env(safe-area-inset-bottom, 0px));
+    max-width: calc(
+      100vw - var(--space-4) - var(--space-4) - env(safe-area-inset-left, 0px) -
+        env(safe-area-inset-right, 0px)
+    );
+  }
+
+  body.keyboard-open .upload-pill {
+    display: none;
   }
 }
 

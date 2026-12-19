@@ -14,16 +14,14 @@
 .shell__content {
   flex: 1;
   width: 100%;
-  padding: var(--space-4);
-  /* safe-area: notch/status bar em cima, borda do aparelho nas laterais
-     (paisagem). No desktop o shorthand de padding das media queries redefine
-     tudo, então estes longhands são mobile. No mobile o pé reserva o espaço
-     da service_tab_bar fixa nas cascas de serviço (as demais ganham respiro
-     a mais, sem custo). */
-  padding-top: calc(var(--space-4) + env(safe-area-inset-top));
-  padding-inline: calc(var(--space-4) + env(safe-area-inset-left))
-    calc(var(--space-4) + env(safe-area-inset-right));
-  padding-bottom: calc(var(--size-nav-mobile) + var(--space-6) + env(safe-area-inset-bottom));
+  /* safe-area: os cabecalhos sticky (page-header, service-header) consomem o
+     safe-area-inset-top; cascas sem cabecalho (hub, auth) tratam o topo
+     proprio. Laterais e pe preservam safe-area em qualquer largura (paisagem
+     em iPhone/Android e tablets em PWA). */
+  padding-top: var(--space-4);
+  padding-inline: calc(var(--space-4) + env(safe-area-inset-left, 0px))
+    calc(var(--space-4) + env(safe-area-inset-right, 0px));
+  padding-bottom: calc(var(--size-nav-mobile) + var(--space-6) + env(safe-area-inset-bottom, 0px));
   /* `backwards` (não `both`): aplica o estado inicial antes de começar, mas
      NÃO persiste o `transform` ao terminar, um transform permanente criaria
      um stacking context que prenderia modais (position: fixed) atrás das
@@ -57,14 +55,16 @@
    abaixo do notch/status bar. O !important vence o `top: 0` inline do
    topbar.js; posição/altura são dele. */
 .topbar {
-  top: env(safe-area-inset-top) !important;
+  top: env(safe-area-inset-top, 0px) !important;
 }
 
 @media (min-width: 768px) {
   .shell__content {
     max-width: var(--measure-shell);
-    padding: var(--space-6);
-    padding-bottom: var(--space-12);
+    padding-top: var(--space-6);
+    padding-inline: calc(var(--space-6) + env(safe-area-inset-left, 0px))
+      calc(var(--space-6) + env(safe-area-inset-right, 0px));
+    padding-bottom: calc(var(--space-12) + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -72,8 +72,10 @@
    abrem o multi-painel aqui. */
 @media (min-width: 1024px) {
   .shell__content {
-    padding: var(--space-8);
-    padding-bottom: var(--space-12);
+    padding-top: var(--space-8);
+    padding-inline: calc(var(--space-8) + env(safe-area-inset-left, 0px))
+      calc(var(--space-8) + env(safe-area-inset-right, 0px));
+    padding-bottom: calc(var(--space-12) + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -85,8 +87,10 @@
     max-width: var(--measure-shell-wide);
     /* centrado: o teto de largura não empilha o respiro todo à direita */
     margin-inline: auto;
-    padding: var(--space-10);
-    padding-bottom: var(--space-12);
+    padding-top: var(--space-10);
+    padding-inline: calc(var(--space-10) + env(safe-area-inset-left, 0px))
+      calc(var(--space-10) + env(safe-area-inset-right, 0px));
+    padding-bottom: calc(var(--space-12) + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -104,9 +108,39 @@
 
 /* teto e centrado do conteúdo por contexto (1.4): hub --measure-wide;
    serviço e página --measure-shell; auth --measure-card. */
+.shell--hub::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  inset-inline: 0;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--bg-app);
+  z-index: 25;
+  pointer-events: none;
+}
+
 .shell--hub .shell__content {
   max-width: var(--measure-wide);
   margin-inline: auto;
+  padding-top: calc(var(--space-4) + env(safe-area-inset-top, 0px));
+}
+
+@media (min-width: 768px) {
+  .shell--hub .shell__content {
+    padding-top: calc(var(--space-6) + env(safe-area-inset-top, 0px));
+  }
+}
+
+@media (min-width: 1024px) {
+  .shell--hub .shell__content {
+    padding-top: calc(var(--space-8) + env(safe-area-inset-top, 0px));
+  }
+}
+
+@media (min-width: 1440px) {
+  .shell--hub .shell__content {
+    padding-top: calc(var(--space-10) + env(safe-area-inset-top, 0px));
+  }
 }
 
 .shell--service .shell__content,
@@ -119,8 +153,21 @@
 .shell--auth {
   background: var(--bg-deep);
   align-items: center;
-  padding: calc(var(--space-6) + env(safe-area-inset-top)) var(--space-4)
-    calc(var(--space-6) + env(safe-area-inset-bottom));
+  padding-top: calc(var(--space-6) + env(safe-area-inset-top, 0px));
+  padding-inline: calc(var(--space-4) + env(safe-area-inset-left, 0px))
+    calc(var(--space-4) + env(safe-area-inset-right, 0px));
+  padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+}
+
+.shell--auth::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  inset-inline: 0;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--bg-deep);
+  z-index: 25;
+  pointer-events: none;
 }
 
 .shell--auth .shell__content {
@@ -146,7 +193,10 @@
    composicao centrada em --measure-card. */
 @media (min-width: 1024px) {
   .shell--auth--wide {
-    padding: var(--space-8);
+    padding-top: calc(var(--space-8) + env(safe-area-inset-top, 0px));
+    padding-inline: calc(var(--space-8) + env(safe-area-inset-left, 0px))
+      calc(var(--space-8) + env(safe-area-inset-right, 0px));
+    padding-bottom: calc(var(--space-8) + env(safe-area-inset-bottom, 0px));
   }
 
   .shell--auth--wide .shell__content {
@@ -200,4 +250,17 @@
 
 .shell--viewer {
   background: var(--bg-deep);
+}
+
+/* Em /documentos/enviar o page-header vive em outro container sticky e pode
+   rolar para fora em listas longas; a faixa mantem a status bar legivel. */
+.upload-manager-host:has(#upload-manager-full:not([hidden]))::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  inset-inline: 0;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--bg-app);
+  z-index: 24;
+  pointer-events: none;
 }

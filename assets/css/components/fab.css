@@ -6,8 +6,8 @@
 
 .fab {
   position: fixed;
-  right: var(--space-4);
-  bottom: calc(var(--size-nav-mobile) + var(--space-4) + env(safe-area-inset-bottom));
+  right: calc(var(--space-4) + env(safe-area-inset-right, 0px));
+  bottom: calc(var(--size-nav-mobile) + var(--space-4) + env(safe-area-inset-bottom, 0px));
   z-index: 30;
   display: inline-flex;
   align-items: center;
@@ -37,6 +37,10 @@
 /* Option B: the upload pill already carries the upload action on mobile;
    do not stack the FAB underneath it. */
 body:has(#upload-manager-pill) .fab {
+  display: none;
+}
+
+body.keyboard-open .fab {
   display: none;
 }
 

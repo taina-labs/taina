@@ -15,6 +15,7 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  padding-top: calc(var(--space-4) + env(safe-area-inset-top, 0px));
   background: var(--surface-scrim);
   animation: sheet-overlay-in 150ms ease backwards;
 }
@@ -22,12 +23,13 @@
 .sheet__panel {
   width: 100%;
   max-width: var(--measure-sheet);
-  max-height: 85dvh;
+  max-height: min(85dvh, calc(100dvh - env(safe-area-inset-top, 0px) - var(--space-8)));
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--surface-raised);
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-  padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
   box-shadow: var(--elevation-lifted);
   animation: sheet-in 240ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
 }
@@ -123,10 +125,18 @@
 @media (min-width: 768px) {
   .sheet {
     align-items: center;
+    padding-top: calc(var(--space-4) + env(safe-area-inset-top, 0px));
+    padding-inline: calc(var(--space-4) + env(safe-area-inset-left, 0px))
+      calc(var(--space-4) + env(safe-area-inset-right, 0px));
+    padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
   }
 
   .sheet__panel {
+    max-height: calc(
+      100dvh - var(--space-8) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+    );
     border-radius: var(--radius-xl);
+    padding-inline: 0;
     padding-bottom: var(--space-2);
     margin-bottom: 0;
   }

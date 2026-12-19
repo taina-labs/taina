@@ -13,7 +13,10 @@
 
 /* header do visualizador: desce abaixo do notch/status bar do iOS */
 .viewer > header {
-  padding-top: calc(var(--space-4) + env(safe-area-inset-top));
+  padding-top: calc(var(--space-4) + env(safe-area-inset-top, 0px));
+  padding-right: calc(var(--space-4) + env(safe-area-inset-right, 0px));
+  padding-bottom: var(--space-4);
+  padding-left: calc(var(--space-4) + env(safe-area-inset-left, 0px));
 }
 
 .viewer__stage {
@@ -23,6 +26,7 @@
   align-items: center;
   justify-content: center;
   position: relative;
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
 }
 
 .viewer__stage img,
@@ -58,19 +62,31 @@
 }
 
 .viewer__nav--prev {
-  left: var(--space-2);
+  left: calc(var(--space-2) + env(safe-area-inset-left, 0px));
 }
 .viewer__nav--next {
-  right: var(--space-2);
+  right: calc(var(--space-2) + env(safe-area-inset-right, 0px));
 }
 
 .viewer__caption {
-  padding: var(--space-3) var(--space-4);
+  padding-top: var(--space-3);
+  padding-right: calc(var(--space-4) + env(safe-area-inset-right, 0px));
+  padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+  padding-left: calc(var(--space-4) + env(safe-area-inset-left, 0px));
   background: var(--surface-scrim-strong);
   font-size: var(--font-size-sm);
   /* nome de arquivo longo encolhe com reticências, não rouba a área da foto */
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.viewer__caption > :first-child {
+  min-width: 0;
+}
+
+.viewer__caption > :not(:first-child) {
+  flex-shrink: 0;
   white-space: nowrap;
 }
 

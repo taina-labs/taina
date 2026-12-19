@@ -32,10 +32,11 @@
   z-index: 55;
   display: none;
   flex-direction: column;
-  max-height: 85dvh;
+  max-height: min(85dvh, calc(100dvh - env(safe-area-inset-top, 0px) - var(--space-8)));
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
   background: var(--surface-raised);
   border-top: var(--border-hairline) solid var(--border-default);
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
@@ -154,7 +155,12 @@
     inset-inline: auto 0;
     bottom: auto;
     min-width: var(--size-menu-min);
-    max-width: calc(100vw - var(--space-8));
+    max-width: calc(
+      100vw - var(--space-8) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)
+    );
+    max-height: calc(
+      100dvh - var(--space-8) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+    );
     /* nunca estoura a tela: em viewport estreita o menu encolhe */
     padding: var(--space-2);
     border-radius: var(--radius-md);

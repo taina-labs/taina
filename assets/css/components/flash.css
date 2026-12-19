@@ -3,14 +3,19 @@
 
 .flash-group {
   position: fixed;
-  top: calc(var(--space-4) + env(safe-area-inset-top));
+  top: calc(var(--space-4) + env(safe-area-inset-top, 0px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 60;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  width: min(calc(100% - var(--space-8)), var(--measure-card));
+  width: min(
+    calc(
+      100% - var(--space-8) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)
+    ),
+    var(--measure-card)
+  );
   /* a camada fixa nao deve bloquear cliques nos elementos ao lado do aviso */
   pointer-events: none;
 }
