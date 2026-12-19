@@ -1,20 +1,67 @@
 /* Breadcrumb (Penpot: Breadcrumb, desktop only). Espelho do uso em tela;
-   mantenha em sincronia. */
+   mantenha em sincronia. As regras de alinhamento e truncamento ficam na base
+   para funcionar em qualquer viewport onde o componente seja exibido. */
 
 .breadcrumb {
   display: flex;
   align-items: center;
+  flex-wrap: nowrap;
   gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
   font-size: var(--font-size-sm);
+  line-height: 1.4;
   color: var(--text-muted);
 }
 
-.breadcrumb a:hover {
-  color: var(--text-primary);
+.breadcrumb__seg {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 2 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* A zona raiz (Casa/Praca) permanece inteira enquanto houver espaco. */
+.breadcrumb__seg:first-child:not(.breadcrumb__seg--current) {
+  flex: 0 0 auto;
+  max-width: 40%;
+}
+
+/* O elo atual preserva mais largura que os intermediarios ao truncar. */
+.breadcrumb__seg--current {
+  flex: 0 1 auto;
 }
 
 .breadcrumb__sep {
+  flex-shrink: 0;
   color: var(--text-faint);
+}
+
+/* display: block garante text-overflow: ellipsis e alvo vertical de 44px
+   alinhado ao centro com o chevron. */
+.breadcrumb__link {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: var(--size-touch);
+  color: var(--text-muted);
+  border-radius: var(--radius-sm);
+  transition: color 140ms ease;
+}
+
+a.breadcrumb__link:hover {
+  color: var(--text-primary);
+}
+
+.breadcrumb__current {
+  color: var(--text-primary);
+  font-weight: var(--font-weight-medium);
 }
 
 /* desktop only: no mobile o word do back carrega o parente (spec 1.5/4.3);
@@ -25,10 +72,8 @@
   }
 }
 
-/* nome da pasta atual encolhe com reticências no mobile, o "Início" fica */
-.breadcrumb__current {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+@media (prefers-reduced-motion: reduce) {
+  .breadcrumb__link {
+    transition: none;
+  }
 }

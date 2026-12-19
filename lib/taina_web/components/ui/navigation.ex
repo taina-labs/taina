@@ -44,6 +44,7 @@ defmodule TainaWeb.UI.Navigation do
         <:crumb label={folder.name} current />
       </.breadcrumb>
   """
+  attr :class, :any, default: nil
   attr :rest, :global
 
   slot :crumb, required: true do
@@ -54,17 +55,27 @@ defmodule TainaWeb.UI.Navigation do
 
   def breadcrumb(assigns) do
     ~H"""
-    <nav class="breadcrumb" aria-label={gettext("Você está em")} {@rest}>
-      <div :for={{crumb, index} <- Enum.with_index(@crumb, 1)} class="breadcrumb__seg">
+    <nav class={["breadcrumb", @class]} aria-label={gettext("Você está em")} {@rest}>
+      <div
+        :for={{crumb, index} <- Enum.with_index(@crumb, 1)}
+        class={["breadcrumb__seg", crumb[:current] && "breadcrumb__seg--current"]}
+      >
         <.icon :if={index > 1} name="chevron-right" size={14} class="breadcrumb__sep" />
         <.link
           :if={crumb[:navigate]}
           navigate={crumb.navigate}
           class={["breadcrumb__link", crumb[:current] && "breadcrumb__current"]}
+          aria-current={crumb[:current] && "page"}
+          title={crumb.label}
         >
           {crumb.label}
         </.link>
-        <span :if={!crumb[:navigate]} class={["breadcrumb__link", crumb[:current] && "breadcrumb__current"]}>
+        <span
+          :if={!crumb[:navigate]}
+          class={["breadcrumb__link", crumb[:current] && "breadcrumb__current"]}
+          aria-current={crumb[:current] && "page"}
+          title={crumb.label}
+        >
           {crumb.label}
         </span>
       </div>

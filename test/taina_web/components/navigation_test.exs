@@ -49,7 +49,7 @@ defmodule TainaWeb.UI.NavigationTest do
 
   defp breadcrumb_component(assigns) do
     ~H"""
-    <.breadcrumb>
+    <.breadcrumb class={@class}>
       <:crumb :for={crumb <- @crumbs} label={crumb.label} navigate={crumb[:navigate]} current={crumb[:current]} />
     </.breadcrumb>
     """
@@ -100,8 +100,8 @@ defmodule TainaWeb.UI.NavigationTest do
     render_component(&service_tab_bar_component/1, assigns)
   end
 
-  defp breadcrumb_html(crumbs) do
-    render_component(&breadcrumb_component/1, %{crumbs: crumbs})
+  defp breadcrumb_html(crumbs, class \\ nil) do
+    render_component(&breadcrumb_component/1, %{crumbs: crumbs, class: class})
   end
 
   test "hub_header: saudação pequena, comunidade type-h1 e avatar ligando /conta" do
@@ -254,9 +254,25 @@ defmodule TainaWeb.UI.NavigationTest do
     assert html =~ "Praça"
     assert html =~ "Documentos"
     assert html =~ "Atas"
+    assert html =~ ~r/<nav class="breadcrumb\s*"/
+    assert html =~ ~r/<div class="breadcrumb__seg\s*"/
+    assert html =~ ~S(class="breadcrumb__seg breadcrumb__seg--current")
     assert html =~ "breadcrumb__sep"
     assert html =~ ~S(path d="m9 18 6-6-6-6")
-    assert html =~ "breadcrumb__current"
+    assert html =~ ~S(class="breadcrumb__link")
+    assert html =~ ~S(class="breadcrumb__link breadcrumb__current")
+    assert html =~ ~S(aria-current="page")
+    assert html =~ ~S(title="Atas")
     assert html =~ ~S(aria-label)
+  end
+
+  test "breadcrumb: mescla classe customizada sem duplicar atributo class" do
+    crumbs = [%{label: "Lixeira", current: true}]
+
+    html = breadcrumb_html(crumbs, "mb-3")
+
+    assert html =~ ~S(<nav class="breadcrumb mb-3")
+    assert [_, _] = String.split(html, ~S(<nav ))
+    refute html =~ ~r/<nav[^>]*class="[^"]*"[^>]*class="/
   end
 end
