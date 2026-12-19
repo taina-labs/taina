@@ -17,6 +17,12 @@ storage_dir = /app/storage
 backup_dir = /app/backups
 
 backup_enabled = true
+# Cron expression in UTC for automatic backups (default: daily at 04:00 UTC).
+backup_schedule = 0 4 * * *
+# Maximum number of backup archives to keep after an automatic backup (0 = unlimited).
+backup_keep_last = 7
+# Maximum age in days for backup archives after an automatic backup (0 = disabled).
+backup_max_age_days = 0
 update_check = false
 
 # Optional. Defaults to DATA_DIR/secret_key_base.
