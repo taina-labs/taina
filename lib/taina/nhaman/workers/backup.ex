@@ -33,12 +33,33 @@ defmodule Taina.Nhaman.Workers.Backup do
       {:ok, %{archive: path, bytes: bytes}} ->
         Logger.info("Backup concluído", path: path, bytes: bytes)
         :ok = Maraca.record_system_event(:backup_succeeded, %{})
+        prune_old_backups()
         :ok
 
       {:error, reason} = error ->
         Logger.error("Backup falhou", reason: inspect(reason))
         if job.attempt >= job.max_attempts, do: Maraca.record_system_event(:backup_failed, %{})
         error
+    end
+  end
+
+  defp prune_old_backups do
+    case Backup.prune() do
+      {:ok, %{deleted: 0}} ->
+        :ok
+
+      {:ok, %{deleted: deleted, kept: kept, freed_bytes: freed_bytes}} ->
+        Logger.info("Backups antigos removidos",
+          deleted: deleted,
+          kept: kept,
+          freed_bytes: freed_bytes
+        )
+
+        :ok
+
+      {:error, reason} ->
+        Logger.warning("Falha ao limpar backups antigos", reason: inspect(reason))
+        :ok
     end
   end
 end

@@ -32,6 +32,7 @@ usage() {
 usage: taina <command> [arguments]
 
   backup                    write an archive under the backup directory
+  backup prune              remove old archives using the configured retention policy
   restore ARCHIVE_NAME      restore cold from the backup directory
   <domain command>          run a command in a one-off container
 
@@ -73,6 +74,14 @@ assert_stopped() {
 }
 
 backup() {
+  if [ "$#" -eq 1 ] && [ "$1" = prune ]; then
+    run_container "$image" backup prune --dir /app/backups
+    return
+  fi
+  if [ "$#" -eq 3 ] && [ "$1" = prune ] && [ "$2" = --dir ] && [ "$3" = /app/backups ]; then
+    run_container "$image" backup prune --dir /app/backups
+    return
+  fi
   [ "$#" -eq 0 ] || { [ "$#" -eq 2 ] && [ "$1" = --out ] && [ "$2" = /app/backups ] || die 2 "backups are written only to $backup_dir"; }
   run_container "$image" backup --out /app/backups
 }

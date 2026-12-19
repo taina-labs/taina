@@ -3,6 +3,7 @@ defmodule Taina.CLITest do
   use Taina.DataCase, async: false
 
   alias Taina.CLI
+  alias Taina.Nhaman.Backup
 
   setup do
     original = Application.fetch_env!(:taina, :backup)
@@ -14,6 +15,10 @@ defmodule Taina.CLITest do
     test "verbos conhecidos viram comando" do
       assert {:ok, %CLI{verb: :backup, opts: []}} = CLI.parse(["backup"])
       assert {:ok, %CLI{verb: :backup, opts: [dir: "/mnt/usb"]}} = CLI.parse(["backup", "--out", "/mnt/usb"])
+      assert {:ok, %CLI{verb: :backup_prune, opts: []}} = CLI.parse(["backup", "prune"])
+
+      assert {:ok, %CLI{verb: :backup_prune, opts: [dir: "/mnt/usb"]}} =
+               CLI.parse(["backup", "prune", "--dir", "/mnt/usb"])
 
       assert {:ok, %CLI{verb: :restore, opts: [archive: "b.tar.gz"]}} =
                CLI.parse(["restore", "b.tar.gz"])
@@ -27,6 +32,8 @@ defmodule Taina.CLITest do
       assert {:error, :usage} = CLI.parse(["qualquer-coisa"])
       assert {:error, :usage} = CLI.parse(["backup", "--out"])
       assert {:error, :usage} = CLI.parse(["backup", "extra"])
+      assert {:error, :usage} = CLI.parse(["backup", "prune", "--dir"])
+      assert {:error, :usage} = CLI.parse(["backup", "prune", "extra"])
       assert {:error, :usage} = CLI.parse(["restore"])
       assert {:error, :usage} = CLI.parse(["version", "extra"])
       assert {:error, :usage} = CLI.parse(["--out", "x", "backup"])
@@ -84,6 +91,43 @@ defmodule Taina.CLITest do
       assert String.starts_with?(path, dir)
       assert File.exists?(path)
     end
+
+    test "com --out: nao remove backups antigos mesmo com keep_last 1" do
+      dir = temporary_directory()
+      old = write_archive(dir, 10, "antigo")
+      Application.put_env(:taina, :backup, enabled: true, dir: nil, keep_last: 1, max_age_days: 0)
+
+      output = ExUnit.CaptureIO.capture_io(fn -> assert 0 = CLI.run(["backup", "--out", dir]) end)
+
+      assert output =~ dir
+      assert File.exists?(Path.join(dir, old.name))
+    end
+  end
+
+  describe "run/1 backup prune" do
+    test "remove backups antigos e imprime o resumo" do
+      dir = temporary_directory()
+      _oldest = write_archive(dir, 2, "um")
+      _older = write_archive(dir, 1, "dois")
+      newest = write_archive(dir, 0, "tres")
+      Application.put_env(:taina, :backup, enabled: true, dir: nil, keep_last: 1, max_age_days: 0)
+
+      output = ExUnit.CaptureIO.capture_io(fn -> assert 0 = CLI.run(["backup", "prune", "--dir", dir]) end)
+
+      assert output =~ "removidos 2 backups antigos"
+      assert output =~ "6 B liberados, 1 mantido"
+      assert [remaining] = Path.wildcard(Path.join(dir, "taina-backup-*.tar.gz"))
+      assert remaining == Path.join(dir, newest.name)
+    end
+
+    test "sem --dir e sem destino na config: codigo 3 (ambiente)" do
+      Application.put_env(:taina, :backup, enabled: false, dir: nil)
+
+      output = capture_stderr(fn -> assert 3 = CLI.run(["backup", "prune"]) end)
+
+      assert output =~ "backup sem destino"
+      assert output =~ "--dir DIR"
+    end
   end
 
   describe "run/1 restore" do
@@ -127,6 +171,28 @@ defmodule Taina.CLITest do
       assert output =~ "último backup:"
     end
 
+    test "mostra agendamento, retenção, copias e atraso" do
+      dir = temporary_directory()
+      at = DateTime.utc_now() |> DateTime.shift(day: -2) |> DateTime.truncate(:second)
+      File.write!(Path.join(dir, Backup.archive_filename(at)), "arquivo")
+
+      Application.put_env(:taina, :backup,
+        enabled: true,
+        dir: dir,
+        schedule: "0 4 * * *",
+        keep_last: 1,
+        max_age_days: 0
+      )
+
+      output = ExUnit.CaptureIO.capture_io(fn -> assert 0 = CLI.run(["doctor"]) end)
+
+      assert output =~ "backup: habilitado (agendamento: 0 4 * * *, retenção: manter 1 cópia)"
+      assert output =~ "último backup: #{DateTime.to_iso8601(at)}"
+      assert output =~ "(atrasado)"
+      assert output =~ ", 1 cópia ("
+      assert output =~ "próximo backup:"
+    end
+
     test "banco configurado mas ausente: código 3 e a linha diz não acessível" do
       config = Application.fetch_env!(:taina, Taina.Repo)
       original = {config, Application.get_env(:taina, :storage_root)}
@@ -161,4 +227,11 @@ defmodule Taina.CLITest do
   end
 
   defp temporary_file, do: Path.join(temporary_directory(), "nunca-criado.db")
+
+  defp write_archive(dir, days_ago, content) do
+    at = DateTime.utc_now() |> DateTime.shift(day: -days_ago) |> DateTime.truncate(:second)
+    name = Backup.archive_filename(at)
+    File.write!(Path.join(dir, name), content)
+    %{name: name, at: at, bytes: byte_size(content)}
+  end
 end

@@ -22,6 +22,7 @@ usage: ./taina <command> [arguments]
 
   init                              copy the config and create the default backup directory
   backup [--out /app/backups]       write an archive into the mounted backup directory
+  backup prune                      remove old archives using the configured retention policy
   restore ARCHIVE_NAME              restore a file while the service is cold
   <domain command>                  run a Taina release command
 
@@ -168,7 +169,31 @@ note_backup_filesystem() {
   note "the backup directory shares a filesystem with the data volume; bind it to a separate disk or mount in $compose_file for disaster recovery"
 }
 
+run_backup_prune() {
+  need_deployment
+  need_docker
+  require_rootless_user
+  if [ "$rootless" -eq 1 ]; then
+    prepare_rootless_backup_directory
+    run_once_root backup prune --dir "$backup_mount"
+  else
+    prepare_backup_directory
+    run_once backup prune --dir "$backup_mount"
+  fi
+}
+
 backup() {
+  if [ "$#" -ge 1 ] && [ "$1" = prune ]; then
+    if [ "$#" -eq 1 ]; then
+      run_backup_prune
+      return
+    elif [ "$#" -eq 3 ] && [ "$2" = --dir ] && [ "$3" = "$backup_mount" ]; then
+      run_backup_prune
+      return
+    else
+      die 2 "the Compose bundle prunes backups only in $backup_mount; the host path is the bind source in $compose_file"
+    fi
+  fi
   if [ "$#" -eq 0 ]; then
     :
   elif [ "$#" -eq 2 ] && [ "$1" = --out ] && [ "$2" = "$backup_mount" ]; then

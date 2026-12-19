@@ -39,7 +39,15 @@ defmodule Taina.CLI do
   @type t :: %__MODULE__{verb: verb(), opts: keyword()}
   @type text :: String.t()
   @type verb ::
-          :backup | :restore | :doctor | :version | :config_validate | :config_template | :reset_password | :thumbnails
+          :backup
+          | :backup_prune
+          | :restore
+          | :doctor
+          | :version
+          | :config_validate
+          | :config_template
+          | :reset_password
+          | :thumbnails
 
   @exit_ok 0
   @exit_domain_failure 1
@@ -51,6 +59,7 @@ defmodule Taina.CLI do
 
   verbos:
     backup [--out DIR]        faz um backup da instância (.tar.gz) e imprime o caminho
+    backup prune [--dir DIR]  remove backups antigos conforme a política de retenção
     restore <arquivo.tar.gz>  restaura um backup; a instância da caixa deve estar parada
     doctor                    diagnóstico da caixa (só leitura, não muda nada)
     version                   imprime a versão do Tainá
@@ -72,6 +81,8 @@ defmodule Taina.CLI do
   @spec parse([text()]) :: {:ok, t()} | {:error, :usage}
   def parse(["backup"]), do: {:ok, %__MODULE__{verb: :backup}}
   def parse(["backup", "--out", dir]), do: {:ok, %__MODULE__{verb: :backup, opts: [dir: dir]}}
+  def parse(["backup", "prune"]), do: {:ok, %__MODULE__{verb: :backup_prune}}
+  def parse(["backup", "prune", "--dir", dir]), do: {:ok, %__MODULE__{verb: :backup_prune, opts: [dir: dir]}}
   def parse(["restore", archive]), do: {:ok, %__MODULE__{verb: :restore, opts: [archive: archive]}}
   def parse(["doctor"]), do: {:ok, %__MODULE__{verb: :doctor}}
   def parse(["version"]), do: {:ok, %__MODULE__{verb: :version}}
@@ -115,6 +126,17 @@ defmodule Taina.CLI do
 
       {:error, :no_dir} ->
         error("backup sem destino: passe --out DIR ou configure `config :taina, :backup, dir:`")
+        @exit_environment
+    end
+  end
+
+  defp backup_prune(opts) do
+    case backup_dir(Keyword.get(opts, :dir)) do
+      {:ok, dir} ->
+        run_backup_prune(dir)
+
+      {:error, :no_dir} ->
+        error("backup sem destino: passe --dir DIR ou configure `config :taina, :backup, dir:`")
         @exit_environment
     end
   end
@@ -191,6 +213,7 @@ defmodule Taina.CLI do
   end
 
   defp dispatch(%__MODULE__{verb: :backup, opts: opts}), do: backup(opts)
+  defp dispatch(%__MODULE__{verb: :backup_prune, opts: opts}), do: backup_prune(opts)
   defp dispatch(%__MODULE__{verb: :restore, opts: opts}), do: restore(opts)
   defp dispatch(%__MODULE__{verb: :doctor}), do: doctor()
   defp dispatch(%__MODULE__{verb: :version}), do: version()
@@ -220,9 +243,20 @@ defmodule Taina.CLI do
   end
 
   defp doctor_backup do
-    enabled = if Backup.enabled?(), do: "habilitado", else: "desabilitado"
-    IO.puts("backup: #{enabled}")
-    IO.puts("último backup: #{last_backup_text()}")
+    status = Backup.status()
+
+    enabled =
+      case status.state do
+        :disabled -> "desabilitado"
+        _other -> "habilitado"
+      end
+
+    retention = retention_summary(status.keep_last, status.max_age_days)
+
+    IO.puts("backup: #{enabled} (agendamento: #{status.schedule}, retenção: #{retention})")
+    IO.puts("último backup: #{last_backup_text(status)}")
+    if status.next_at, do: IO.puts("próximo backup: #{DateTime.to_iso8601(status.next_at)}")
+    warn_backup_filesystem()
   end
 
   defp doctor_db? do
@@ -277,13 +311,69 @@ defmodule Taina.CLI do
 
   defp error(message), do: IO.puts(:stderr, message)
 
-  defp last_backup_text do
-    case Backup.last_backup() do
-      {:ok, %{at: at, bytes: bytes}} -> "#{DateTime.to_iso8601(at)} (#{format_bytes(bytes)})"
-      {:error, :none} -> "nenhum ainda"
+  defp last_backup_text(%{at: nil, state: :not_configured}), do: "sem destino configurado"
+  defp last_backup_text(%{at: nil, state: :unreadable}), do: "destino ilegível agora"
+
+  defp last_backup_text(%{at: nil, state: :disabled}) do
+    case backup_dir(nil) do
+      {:ok, _dir} -> "nenhum ainda"
       {:error, :no_dir} -> "sem destino configurado"
-      {:error, :unreadable} -> "destino ilegível agora"
     end
+  end
+
+  defp last_backup_text(%{at: nil}), do: "nenhum ainda"
+
+  defp last_backup_text(%{at: at, bytes: bytes} = status) do
+    overdue = if status.overdue?, do: " (atrasado)", else: ""
+    copies = "#{copy_count(status.count)} (#{format_bytes(status.total_bytes)})"
+    "#{DateTime.to_iso8601(at)} (#{format_bytes(bytes)})" <> overdue <> ", " <> copies
+  end
+
+  defp backup_count(1), do: "1 backup antigo"
+  defp backup_count(count), do: "#{count} backups antigos"
+
+  defp copy_count(1), do: "1 cópia"
+  defp copy_count(count), do: "#{count} cópias"
+
+  defp day_count(1), do: "1 dia"
+  defp day_count(count), do: "#{count} dias"
+
+  defp kept_count(1), do: "1 mantido"
+  defp kept_count(count), do: "#{count} mantidos"
+
+  defp retention_summary(0, 0), do: "sem limite"
+  defp retention_summary(keep_last, 0) when keep_last > 0, do: "manter #{copy_count(keep_last)}"
+  defp retention_summary(0, max_age_days) when max_age_days > 0, do: "máximo #{day_count(max_age_days)}"
+
+  defp retention_summary(keep_last, max_age_days) when keep_last > 0 and max_age_days > 0,
+    do: "manter #{copy_count(keep_last)}, máximo #{day_count(max_age_days)}"
+
+  defp warn_backup_filesystem do
+    config = Application.get_env(:taina, :backup, [])
+
+    with dir when is_binary(dir) <- Keyword.get(config, :dir),
+         {:ok, db_path} <- repo_db_path(),
+         true <- same_filesystem?(dir, Path.dirname(db_path)) do
+      IO.puts("aviso backup: diretório de backup no mesmo disco do banco de dados")
+    else
+      _other -> :ok
+    end
+  end
+
+  defp same_filesystem?(left, right) do
+    with {:ok, left_stat} <- stat_device(left),
+         {:ok, right_stat} <- stat_device(right) do
+      left_stat.major_device == right_stat.major_device and
+        left_stat.minor_device == right_stat.minor_device
+    else
+      _other -> false
+    end
+  end
+
+  defp stat_device(path) do
+    # The path comes from operator configuration (backup destination or Repo database).
+    # credo:disable-for-next-line OeditusCredo.Check.Security.PathTraversal
+    File.stat(path)
   end
 
   # Só nomes `YYYYMMDDHHMMSS_descricao.exs` contam: outros arquivos no dir
@@ -339,7 +429,9 @@ defmodule Taina.CLI do
     with :ok <- ensure_repo(), {:ok, results} <- Taina.ThumbnailOperator.regenerate(Keyword.get(opts, :tekoa)) do
       Enum.each(results, fn {tekoa, counts} ->
         IO.puts(
-          "#{tekoa.name}: #{Map.get(counts, :rendered, 0)} geradas, #{Map.get(counts, :gone, 0)} ausentes, #{Map.get(counts, :failed, 0)} falharam"
+          "#{tekoa.name}: #{Map.get(counts, :rendered, 0)} geradas, " <>
+            "#{Map.get(counts, :gone, 0)} ausentes, " <>
+            "#{Map.get(counts, :failed, 0)} falharam"
         )
       end)
 
@@ -418,6 +510,22 @@ defmodule Taina.CLI do
       {:error, reason} ->
         error("backup indisponível: #{inspect(reason)}")
         @exit_environment
+    end
+  end
+
+  defp run_backup_prune(dir) do
+    case Backup.prune(dir: dir) do
+      {:ok, %{deleted: 0, kept: kept}} ->
+        IO.puts("nenhum backup antigo para remover (#{kept_count(kept)})")
+        @exit_ok
+
+      {:ok, %{deleted: deleted, kept: kept, freed_bytes: freed}} ->
+        IO.puts("removidos #{backup_count(deleted)} (#{format_bytes(freed)} liberados, #{kept_count(kept)})")
+        @exit_ok
+
+      {:error, reason} ->
+        error("limpeza de backups falhou: #{inspect(reason)}")
+        @exit_domain_failure
     end
   end
 
