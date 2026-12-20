@@ -32,6 +32,14 @@
 
 * {
   margin: 0;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 html {
@@ -79,15 +87,14 @@ a {
 
 /* toque: tira o atraso do gesto e o flash de destaque no toque */
 a,
-button,
-.segmented__option {
+button {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
 
 :focus-visible {
   outline: var(--border-thick) solid var(--brand-primary);
-  outline-offset: 2px;
+  outline-offset: var(--focus-ring-offset);
 }
 
 /* skip link: "pular para o conteúdo", invisível até receber foco de teclado */
@@ -104,10 +111,10 @@ button,
 
 .skip-link:focus-visible {
   position: fixed;
-  top: calc(var(--space-3) + env(safe-area-inset-top, 0px));
-  left: calc(var(--space-3) + env(safe-area-inset-left, 0px));
-  /* acima da casca (30), abaixo de visualizador (50), modal (55) e flash (60) */
-  z-index: 40;
+  top: calc(var(--space-3) + var(--safe-top-bar));
+  left: calc(var(--space-3) + var(--safe-left));
+  /* acima do chrome e fab, abaixo de visualizador, modal e flash */
+  z-index: var(--z-skip);
   width: auto;
   height: auto;
   margin: 0;
