@@ -56,8 +56,8 @@ defmodule Taina.MixProject do
       {:telemetry_poller, "~> 1.3"},
       {:bandit, "~> 1.13"},
       {:nanoid, "~> 2.1"},
-      {:image, "~> 0.72"},
-      {:bcrypt_elixir, "~> 3.3"},
+      {:image, "~> 1.3"},
+      {:bcrypt_elixir, "~> 4.0"},
       {:oban, "~> 2.24"},
       {:hammer, "~> 7.5"},
       # dev
