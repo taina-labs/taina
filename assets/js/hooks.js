@@ -91,6 +91,34 @@ function classifySwipe(dx, dy, startX, viewportWidth, infoOpen) {
   return null;
 }
 
+function lockSwipeAxis(dx, dy, startX, viewportWidth, infoOpen) {
+  if (startX < 24 || startX > viewportWidth - 24) return null;
+  if (Math.hypot(dx, dy) < 8) return null;
+
+  if (Math.abs(dx) > Math.abs(dy) * 1.15) return "x";
+  if (!infoOpen && dy > 0 && dy > Math.abs(dx) * 1.15) return "y";
+  return null;
+}
+
+function swipeVisualOffset(axis, dx, dy, viewportWidth, viewportHeight, hasPrev, hasNext) {
+  if (axis === "x") {
+    const blocked = (dx > 0 && !hasPrev) || (dx < 0 && !hasNext);
+    const factor = blocked ? 0.22 : 0.85;
+    const limit = Math.max(viewportWidth * (blocked ? 0.14 : 0.45), 48);
+    const x = clamp(dx * factor, -limit, limit);
+    const progress = Math.min(Math.abs(x) / Math.max(viewportWidth * 0.5, 1), 1);
+    return { x, y: 0, scale: 1 - progress * 0.02, opacity: 1 - progress * 0.18 };
+  }
+
+  if (axis === "y") {
+    const y = clamp(dy, 0, Math.max(viewportHeight * 0.45, 120));
+    const progress = Math.min(y / Math.max(viewportHeight * 0.35, 1), 1);
+    return { x: 0, y, scale: 1 - progress * 0.12, opacity: 1 - progress * 0.42 };
+  }
+
+  return { x: 0, y: 0, scale: 1, opacity: 1 };
+}
+
 function isInteractiveTarget(target) {
   return Boolean(
     target?.closest?.(
@@ -127,6 +155,9 @@ const ViewerNav = {
     this.lastTouchTime = 0;
     this.tapTimer = null;
     this.rkey = this.el.dataset.rkey || null;
+    this.swipeAxis = null;
+    this.swipeActive = false;
+    this.swipeResetTimer = null;
 
     // Foco entra no visualizador: sem isso o Tab caminha pela tela atrás do
     // diálogo (role="dialog" aria-modal="true").
@@ -163,6 +194,11 @@ const ViewerNav = {
     window.addEventListener("keydown", this.onKey);
 
     this.onTouchStart = (e) => {
+      clearTimeout(this.swipeResetTimer);
+      this.swipeResetTimer = null;
+      this.swipeAxis = null;
+      this.swipeActive = false;
+
       if (
         hasOpenOverlay(document) ||
         e.touches.length !== 1 ||
@@ -200,6 +236,53 @@ const ViewerNav = {
         if (Math.hypot(dx, dy) > 6) this.dragMoved = true;
 
         this.panTo(this.panOriginX + dx, this.panOriginY + dy);
+        return;
+      }
+
+      if (
+        this.scale === 1 &&
+        e.touches.length === 1 &&
+        this.startX !== null &&
+        !hasOpenOverlay(document)
+      ) {
+        const touch = e.touches[0];
+        const dx = touch.clientX - this.startX;
+        const dy = touch.clientY - this.startY;
+        const infoOpen = this.el.classList.contains("viewer--info-open");
+
+        if (!this.swipeAxis) {
+          this.swipeAxis = lockSwipeAxis(
+            dx,
+            dy,
+            this.startX,
+            window.innerWidth,
+            infoOpen,
+          );
+        }
+
+        if (this.swipeAxis) {
+          e.preventDefault();
+
+          if (!this.prefersReducedMotion()) {
+            this.swipeActive = true;
+            this.el.classList.add("viewer--swiping");
+
+            const hasPrev = this.el.dataset.hasPrev !== "false";
+            const hasNext = this.el.dataset.hasNext !== "false";
+
+            this.applySwipeOffset(
+              swipeVisualOffset(
+                this.swipeAxis,
+                dx,
+                dy,
+                window.innerWidth,
+                window.innerHeight,
+                hasPrev,
+                hasNext,
+              ),
+            );
+          }
+        }
       }
     };
     this.el.addEventListener("touchmove", this.onTouchMove, {
@@ -207,6 +290,10 @@ const ViewerNav = {
     });
 
     this.onTouchEnd = (e) => {
+      const wasSwiping = this.swipeActive;
+
+      this.el.classList.remove("viewer--swiping");
+
       if (this.dragging) {
         this.dragging = false;
         this.el.classList.remove("viewer--dragging");
@@ -215,6 +302,7 @@ const ViewerNav = {
       if (this.startX === null || hasOpenOverlay(document)) {
         this.startX = null;
         this.startY = null;
+        if (wasSwiping) this.resetSwipe();
         return;
       }
 
@@ -238,12 +326,35 @@ const ViewerNav = {
         );
 
         if (action) {
+          const blocked =
+            (action === "prev" && this.el.dataset.hasPrev === "false") ||
+            (action === "next" && this.el.dataset.hasNext === "false");
+
+          if (blocked) {
+            this.resetSwipe();
+            this.dragMoved = false;
+            return;
+          }
+
           clearTimeout(this.tapTimer);
           this.tapTimer = null;
           this.lastTapTime = 0;
           this.pushEvent(action, {});
+
+          if (this.swipeActive && !this.prefersReducedMotion()) {
+            clearTimeout(this.swipeResetTimer);
+            this.swipeResetTimer = setTimeout(() => this.resetSwipe(), 400);
+          }
+
+          this.dragMoved = false;
           return;
         }
+      }
+
+      if (wasSwiping) {
+        this.resetSwipe();
+        this.dragMoved = false;
+        return;
       }
 
       if (
@@ -272,6 +383,19 @@ const ViewerNav = {
       this.dragMoved = false;
     };
     this.el.addEventListener("touchend", this.onTouchEnd, { passive: true });
+
+    this.onTouchCancel = () => {
+      this.startX = null;
+      this.startY = null;
+      if (this.dragging) {
+        this.dragging = false;
+        this.el.classList.remove("viewer--dragging");
+      }
+      this.resetSwipe();
+    };
+    this.el.addEventListener("touchcancel", this.onTouchCancel, {
+      passive: true,
+    });
 
     this.onMouseDown = (e) => {
       if (
@@ -362,6 +486,7 @@ const ViewerNav = {
 
     if (nextRkey !== this.rkey) {
       this.rkey = nextRkey;
+      this.resetSwipe();
       this.resetZoom();
       this.centerActiveThumb(true);
     } else if (this.scale > 1) {
@@ -376,12 +501,14 @@ const ViewerNav = {
 
   destroyed() {
     clearTimeout(this.tapTimer);
+    clearTimeout(this.swipeResetTimer);
     window.removeEventListener("keydown", this.onKey);
     window.removeEventListener("mousemove", this.onMouseMove);
     window.removeEventListener("mouseup", this.onMouseUp);
     this.el.removeEventListener("touchstart", this.onTouchStart);
     this.el.removeEventListener("touchmove", this.onTouchMove);
     this.el.removeEventListener("touchend", this.onTouchEnd);
+    this.el.removeEventListener("touchcancel", this.onTouchCancel);
     this.el.removeEventListener("mousedown", this.onMouseDown);
     this.el.removeEventListener("click", this.onClick);
     this.el.removeEventListener("dblclick", this.onDblClick);
@@ -393,6 +520,38 @@ const ViewerNav = {
 
   stageEl() {
     return this.el.querySelector(".viewer__stage");
+  },
+
+  slideEl() {
+    return this.el.querySelector(".viewer__slide");
+  },
+
+  prefersReducedMotion() {
+    return Boolean(
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+    );
+  },
+
+  applySwipeOffset({ x, y, scale, opacity }) {
+    const slide = this.slideEl();
+    if (!slide) return;
+
+    slide.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`;
+    slide.style.opacity = String(opacity);
+  },
+
+  resetSwipe() {
+    clearTimeout(this.swipeResetTimer);
+    this.swipeResetTimer = null;
+    this.swipeAxis = null;
+    this.swipeActive = false;
+    this.el.classList.remove("viewer--swiping");
+
+    const slide = this.slideEl();
+    if (!slide) return;
+
+    slide.style.transform = "";
+    slide.style.opacity = "";
   },
 
   panTo(tx, ty) {

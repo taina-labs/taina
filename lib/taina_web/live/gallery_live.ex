@@ -67,6 +67,7 @@ defmodule TainaWeb.GalleryLive do
      |> assign(:timeline_zona, nil)
      |> assign(:video_meta, %{})
      |> assign(:viewer_confirm, nil)
+     |> assign(:viewer_dir, nil)
      |> assign(:viewer_error, false)
      |> assign(:viewer_info_open, false)
      |> assign(:viewer_meta, %{})
@@ -108,8 +109,10 @@ defmodule TainaWeb.GalleryLive do
     |> assign(:current, nil)
     |> assign(:timeline_stale, true)
     |> assign(:viewer_confirm, nil)
+    |> assign(:viewer_dir, nil)
     |> assign(:viewer_info_open, false)
     |> assign(:viewer_meta, %{})
+    |> assign(:viewer_rkey, nil)
   end
 
   defp ensure_grid(socket) do
@@ -117,8 +120,10 @@ defmodule TainaWeb.GalleryLive do
       socket
       |> assign(:timeline_stale, true)
       |> assign(:viewer_confirm, nil)
+      |> assign(:viewer_dir, nil)
       |> assign(:viewer_info_open, false)
       |> assign(:viewer_meta, %{})
+      |> assign(:viewer_rkey, nil)
 
     case Jaci.list_photos(socket.assigns.current_scope, zona: zona_filter(socket.assigns.zona)) do
       {:ok, %{items: photos, next_cursor: cursor}} ->
@@ -149,8 +154,10 @@ defmodule TainaWeb.GalleryLive do
     |> assign(:current, nil)
     |> assign(:grid_stale, true)
     |> assign(:viewer_confirm, nil)
+    |> assign(:viewer_dir, nil)
     |> assign(:viewer_info_open, false)
     |> assign(:viewer_meta, %{})
+    |> assign(:viewer_rkey, nil)
   end
 
   defp ensure_timeline(socket) do
@@ -158,8 +165,10 @@ defmodule TainaWeb.GalleryLive do
       socket
       |> assign(:grid_stale, true)
       |> assign(:viewer_confirm, nil)
+      |> assign(:viewer_dir, nil)
       |> assign(:viewer_info_open, false)
       |> assign(:viewer_meta, %{})
+      |> assign(:viewer_rkey, nil)
 
     case Jaci.timeline(socket.assigns.current_scope, zona: zona_filter(socket.assigns.zona)) do
       {:ok, %{groups: groups, next_cursor: cursor}} ->
@@ -261,7 +270,26 @@ defmodule TainaWeb.GalleryLive do
   defp month_name(11), do: gettext("novembro")
   defp month_name(12), do: gettext("dezembro")
 
+  defp viewer_direction(_photo_ids, nil, _next_rkey), do: nil
+  defp viewer_direction(_photo_ids, same, same), do: nil
+
+  defp viewer_direction(photo_ids, prev_rkey, next_rkey) do
+    with prev_index when is_integer(prev_index) <- Enum.find_index(photo_ids, &(&1 == prev_rkey)),
+         next_index when is_integer(next_index) <- Enum.find_index(photo_ids, &(&1 == next_rkey)) do
+      cond do
+        next_index > prev_index -> "next"
+        next_index < prev_index -> "prev"
+        true -> nil
+      end
+    else
+      _not_found -> nil
+    end
+  end
+
   defp open_viewer(socket, rkey) do
+    prev_rkey = if socket.assigns.current, do: socket.assigns.current.rkey
+    dir = viewer_direction(socket.assigns.photo_ids, prev_rkey, rkey)
+
     socket =
       socket
       |> assign(:viewer_confirm, nil)
@@ -273,6 +301,7 @@ defmodule TainaWeb.GalleryLive do
 
         socket
         |> assign(:current, file)
+        |> assign(:viewer_dir, dir)
         |> assign(:viewer_error, false)
         |> assign(:viewer_meta, metadata)
         |> maybe_assign_new_ids(rkey)
@@ -287,6 +316,7 @@ defmodule TainaWeb.GalleryLive do
       {:error, _reason} ->
         socket
         |> assign(:current, nil)
+        |> assign(:viewer_dir, nil)
         |> assign(:viewer_error, true)
         |> assign(:viewer_info_open, false)
         |> assign(:viewer_meta, %{})
@@ -455,7 +485,9 @@ defmodule TainaWeb.GalleryLive do
     socket =
       socket
       |> assign(:viewer_confirm, nil)
+      |> assign(:viewer_dir, nil)
       |> assign(:viewer_info_open, false)
+      |> assign(:viewer_rkey, nil)
 
     {:noreply, Phoenix.LiveView.push_patch(socket, to: gallery_path(socket.assigns.last_tab, socket.assigns.zona))}
   end
@@ -892,6 +924,7 @@ defmodule TainaWeb.GalleryLive do
       file={@g.current}
       photo_ids={@g.photo_ids}
       zona={@g.current.zona}
+      direction={Map.get(@g, :viewer_dir)}
       link={url(~p"/files/#{@g.current.rkey}")}
       src={~p"/files/#{@g.current.rkey}"}
       src_md={~p"/files/#{@g.current.rkey}/thumbnail/md"}

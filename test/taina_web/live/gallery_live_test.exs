@@ -151,6 +151,40 @@ defmodule TainaWeb.GalleryLiveTest do
     assert_patch(lv, ~p"/galeria")
   end
 
+  test "visualizador anima a direcao da navegacao e nao guarda direcao ao reabrir", %{
+    conn: conn,
+    ava: ava,
+    first: first,
+    second: second
+  } do
+    {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/galeria")
+
+    # abre a mais recente (segunda) pela grade: sem direcao de entrada
+    lv |> element(~s(a[href="/galeria/#{second.rkey}"])) |> render_click()
+    assert_patch(lv, ~p"/galeria/#{second.rkey}")
+    refute has_element?(lv, ".viewer__slide--next")
+    refute has_element?(lv, ".viewer__slide--prev")
+
+    # proxima = mais antiga (posicao 2 da sequencia): entra pela direita
+    lv |> element("button.viewer__nav--next") |> render_click()
+    assert_patch(lv, ~p"/galeria/#{first.rkey}")
+    assert has_element?(lv, ".viewer__slide--next")
+
+    # anterior = volta para a posicao 1: entra pela esquerda
+    lv |> element("button.viewer__nav--prev") |> render_click()
+    assert_patch(lv, ~p"/galeria/#{second.rkey}")
+    assert has_element?(lv, ".viewer__slide--prev")
+
+    # fechar e reabrir pela grade nao carrega a direcao antiga
+    lv |> element("button[phx-click=close]") |> render_click()
+    assert_patch(lv, ~p"/galeria")
+
+    lv |> element(~s(a[href="/galeria/#{first.rkey}"])) |> render_click()
+    assert_patch(lv, ~p"/galeria/#{first.rkey}")
+    refute has_element?(lv, ".viewer__slide--next")
+    refute has_element?(lv, ".viewer__slide--prev")
+  end
+
   test "fechar uma foto aberta pela linha do tempo volta para essa aba", %{
     conn: conn,
     ava: ava,

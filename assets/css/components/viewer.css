@@ -100,6 +100,30 @@
   padding-bottom: calc(var(--size-viewer-bar-clear) + var(--safe-bottom-bar));
 }
 
+.viewer__slide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  will-change: transform, opacity;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.viewer__slide--next {
+  animation: viewer-slide-next 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.viewer__slide--prev {
+  animation: viewer-slide-prev 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.viewer--swiping .viewer__slide,
+.viewer--swiping .viewer__header,
+.viewer--swiping .viewer__dock {
+  transition: none;
+}
+
 .viewer__stage img,
 .viewer__stage video {
   max-width: 100%;
@@ -398,6 +422,30 @@
   }
 }
 
+@keyframes viewer-slide-next {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--space-8), 0, 0) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes viewer-slide-prev {
+  from {
+    opacity: 0;
+    transform: translate3d(calc(var(--space-8) * -1), 0, 0) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @keyframes viewer-fade-in {
   from {
     opacity: 0;
@@ -426,6 +474,9 @@
   .viewer__dock,
   .viewer__nav,
   .viewer__media,
+  .viewer__slide,
+  .viewer__slide--next,
+  .viewer__slide--prev,
   .viewer__thumb,
   .viewer__action,
   .viewer__drawer,

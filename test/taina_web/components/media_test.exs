@@ -24,6 +24,7 @@ defmodule TainaWeb.UI.MediaTest do
       metadata={@metadata}
       info_open={@info_open}
       details_href={@details_href}
+      direction={@direction}
     />
     """
   end
@@ -40,6 +41,7 @@ defmodule TainaWeb.UI.MediaTest do
       metadata={@metadata}
       info_open={@info_open}
       details_href={@details_href}
+      direction={@direction}
     >
       <:actions>
         <button id="test-viewer-action" type="button">Baixar</button>
@@ -102,7 +104,8 @@ defmodule TainaWeb.UI.MediaTest do
         src_md: "/files/abc/thumbnail/md",
         metadata: %{},
         info_open: false,
-        details_href: nil
+        details_href: nil,
+        direction: nil
       })
 
     render_component(&viewer_component/1, assigns)
@@ -168,7 +171,8 @@ defmodule TainaWeb.UI.MediaTest do
       zona: :casa,
       metadata: %{},
       info_open: false,
-      details_href: nil
+      details_href: nil,
+      direction: nil
     }
 
     html = render_component(&viewer_with_actions_component/1, assigns)
@@ -260,6 +264,20 @@ defmodule TainaWeb.UI.MediaTest do
 
     assert par =~ "viewer__nav--prev"
     assert par =~ "viewer__nav--next"
+  end
+
+  test "viewer: slide tem id, classe e limites de navegacao" do
+    html = viewer_html()
+
+    assert html =~ ~S(id="viewer-slide-abc")
+    assert html =~ ~r/class="viewer__slide(?:\s|")/
+    assert html =~ ~S(data-has-prev="true")
+    assert html =~ ~S(data-has-next="false")
+  end
+
+  test "viewer: direcao adiciona a classe de entrada do slide" do
+    assert viewer_html(direction: "next") =~ ~S(class="viewer__slide viewer__slide--next")
+    assert viewer_html(direction: "prev") =~ ~S(class="viewer__slide viewer__slide--prev")
   end
 
   # ---------- Dropzone ----------

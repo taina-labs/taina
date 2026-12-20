@@ -68,17 +68,27 @@ defmodule TainaWeb.UI.Media do
   attr :metadata, :map, default: %{}, doc: "metadados da foto ou vídeo (width, height, duration_seconds)"
   attr :info_open, :boolean, default: false, doc: "abre a gaveta de detalhes do item"
   attr :details_href, :string, default: nil, doc: "caminho para abrir o item em Documentos"
+
+  attr :direction, :string,
+    default: nil,
+    values: [nil, "next", "prev"],
+    doc: "direcao da navegacao para animar a entrada do slide"
+
   attr :rest, :global
   slot :actions, doc: "ações na barra inferior do visualizador"
 
   def viewer(assigns) do
     timestamp = viewer_timestamp(assigns.file)
+    index = viewer_index(assigns.photo_ids, assigns.file)
+    total = length(assigns.photo_ids)
+    direction_class = viewer_direction_class(assigns.direction)
 
     assigns =
       assigns
       |> assign(:date_label, format_viewer_date(timestamp))
       |> assign(:details_date, format_viewer_datetime(timestamp))
       |> assign(:dimensions, format_dimensions(assigns.metadata))
+      |> assign(:direction_class, direction_class)
       |> assign(
         :duration,
         if(video?(assigns.file),
@@ -86,10 +96,12 @@ defmodule TainaWeb.UI.Media do
         )
       )
       |> assign(:has_filmstrip, Enum.count_until(assigns.photo_ids, 2) > 1)
-      |> assign(:index, viewer_index(assigns.photo_ids, assigns.file))
+      |> assign(:has_next, index < total)
+      |> assign(:has_prev, index > 1)
+      |> assign(:index, index)
       |> assign(:is_video, video?(assigns.file))
       |> assign(:time_label, format_viewer_time(timestamp))
-      |> assign(:total, length(assigns.photo_ids))
+      |> assign(:total, total)
       |> assign(:zona_label, viewer_zona(assigns.zona))
       |> assign(:zona_title, viewer_zona_title(assigns.zona))
 
@@ -101,6 +113,8 @@ defmodule TainaWeb.UI.Media do
       aria-modal="true"
       aria-label={gettext("Visualizador de fotos")}
       data-rkey={@file.rkey}
+      data-has-prev={to_string(@has_prev)}
+      data-has-next={to_string(@has_next)}
       phx-hook="ViewerNav"
       {@rest}
     >
@@ -124,17 +138,19 @@ defmodule TainaWeb.UI.Media do
       </header>
 
       <div class={["viewer__stage", @is_video && "viewer__stage--video"]}>
-        <video :if={@is_video} controls preload="metadata" playsinline src={@src}></video>
-        <img
-          :if={!@is_video}
-          id="viewer-full-swap"
-          class="viewer__media"
-          phx-hook="FullSwap"
-          src={@src_md}
-          data-full={full_swap?(@file) && @link}
-          alt={@file.nome}
-          draggable="false"
-        />
+        <div id={"viewer-slide-#{@file.rkey}"} class={["viewer__slide", @direction_class]}>
+          <video :if={@is_video} controls preload="metadata" playsinline src={@src}></video>
+          <img
+            :if={!@is_video}
+            id="viewer-full-swap"
+            class="viewer__media"
+            phx-hook="FullSwap"
+            src={@src_md}
+            data-full={full_swap?(@file) && @link}
+            alt={@file.nome}
+            draggable="false"
+          />
+        </div>
         <button
           :if={@has_filmstrip}
           type="button"
@@ -307,6 +323,10 @@ defmodule TainaWeb.UI.Media do
   defp viewer_zona_title(:casa), do: gettext("Na casa")
 
   defp viewer_index(ids, %{rkey: id}), do: (Enum.find_index(ids, &(&1 == id)) || 0) + 1
+
+  defp viewer_direction_class("next"), do: "viewer__slide--next"
+  defp viewer_direction_class("prev"), do: "viewer__slide--prev"
+  defp viewer_direction_class(_direction), do: nil
 
   # Troca progressiva: o `md` carrega primeiro e o original entra por baixo
   # (hook `FullSwap`), só quando o tamanho cabe no orçamento do Pi; arquivo
