@@ -25,7 +25,7 @@ Consulte o [glossário](/glossario/) para entender as palavras usadas na interfa
 
 O Tainá exige um computador para rodar continuamente, armazenamento, acesso à rede e alguém responsável por atualizações e cópias de segurança. Cada instalação atende uma comunidade.
 
-**A instalação e a operação ainda precisam ser validadas por pessoas não técnicas.** Se você quer avaliar o projeto para uma comunidade, escreva para [zoey.spessanha@zeetech.io](mailto:zoey.spessanha@zeetech.io) e conte como vocês guardam arquivos hoje.
+**A instalação e a operação ainda precisam ser validadas por pessoas não técnicas.** Se você quer avaliar o projeto para uma comunidade, escreva para [ola-taina@zeetech.io](mailto:ola-taina@zeetech.io) e conte como vocês guardam arquivos hoje.
 
 A [referência técnica atual de deploy](https://github.com/taina-labs/taina/blob/main/deploy/README.md) descreve o fluxo Compose no repositório do código. Ela é voltada a quem já tem experiência com Docker e administração de sistemas.
 

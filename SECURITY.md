@@ -36,7 +36,7 @@ O software é fornecido no estado em que se encontra, sem garantia de segurança
 
 ## Reportar uma vulnerabilidade
 
-**Não abra issue pública.** Escreva para [zoey.spessanha@zeetech.io](mailto:zoey.spessanha@zeetech.io) ou contate [@zoedsoupe](https://github.com/zoedsoupe) por DM.
+**Não abra issue pública.** Escreva para [ola-taina@zeetech.io](mailto:ola-taina@zeetech.io) ou contate [@zoedsoupe](https://github.com/zoedsoupe) por DM.
 
 Inclua, quando possível:
 

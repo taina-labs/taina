@@ -42,7 +42,7 @@ Você pode revisar um guia, apontar uma divergência, testar uma versão quando 
 
 O plano atual inclui buscar recursos para contratar um redesign visual do produto antes do lançamento 1.0. Ainda não há financiamento confirmado.
 
-Para conversar, escreva para [zoey.spessanha@zeetech.io](mailto:zoey.spessanha@zeetech.io). Quem prefere o GitHub pode consultar o [guia de contribuição](/biblioteca/contribuir/), abrir uma discussão ou acompanhar o [código de conduta](/biblioteca/codigo-de-conduta/).
+Para conversar, escreva para [ola-taina@zeetech.io](mailto:ola-taina@zeetech.io). Quem prefere o GitHub pode consultar o [guia de contribuição](/biblioteca/contribuir/), abrir uma discussão ou acompanhar o [código de conduta](/biblioteca/codigo-de-conduta/).
 
 ## Corrigir uma informação
 

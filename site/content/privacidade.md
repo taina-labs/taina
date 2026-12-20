@@ -26,4 +26,4 @@ Criptografia de ponta a ponta, ou E2E, não está no escopo atual. Não a tratam
 
 O Tainá não promete conformidade total com a LGPD. A comunidade que opera a caixa precisa entender suas responsabilidades e as regras do provedor escolhido. Ainda falta trabalho formal, como definir processos de atendimento a pedidos, resposta a incidentes e documentos de privacidade revisados.
 
-Para conversar sobre privacidade ou apontar uma informação incorreta, escreva para [zoey.spessanha@zeetech.io](mailto:zoey.spessanha@zeetech.io).
+Para conversar sobre privacidade ou apontar uma informação incorreta, escreva para [ola-taina@zeetech.io](mailto:ola-taina@zeetech.io).
