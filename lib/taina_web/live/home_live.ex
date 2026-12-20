@@ -37,7 +37,8 @@ defmodule TainaWeb.HomeLive do
     {:ok,
      socket
      |> assign(:hub, load_hub(socket.assigns.current_scope))
-     |> assign(:page_title, gettext("Início"))}
+     |> assign(:page_title, gettext("Início"))
+     |> assign(:pwa_prompt_mode, nil)}
   end
 
   @impl true
@@ -49,6 +50,23 @@ defmodule TainaWeb.HomeLive do
   # que diz quem cuida da máquina. Web não abre conversa com ninguém.
   def handle_event("contact", _params, socket) do
     {:noreply, push_navigate(socket, to: ~p"/saude")}
+  end
+
+  def handle_event("pwa_prompt_ready", %{"mode" => mode}, socket) when mode in ~W(native ios browser) do
+    {:noreply, assign(socket, :pwa_prompt_mode, mode)}
+  end
+
+  def handle_event("pwa_prompt_ready", _params, socket), do: {:noreply, socket}
+
+  def handle_event("dismiss_pwa_prompt", _params, socket) do
+    {:noreply,
+     socket
+     |> assign(:pwa_prompt_mode, nil)
+     |> push_event("pwa_prompt_dismissed", %{})}
+  end
+
+  def handle_event("install_pwa", _params, socket) do
+    {:noreply, push_event(socket, "pwa_trigger_install", %{})}
   end
 
   # O shell inscreve o morador nos eventos do Ava; o hub não reage a eles (o
@@ -185,6 +203,16 @@ defmodule TainaWeb.HomeLive do
   defp period(hour) when hour in 12..17, do: gettext("Boa tarde")
   defp period(_hour), do: gettext("Boa noite")
 
+  defp pwa_intro_class(mode) do
+    if pwa_native?(mode) do
+      "dialog__body type-body text-secondary"
+    else
+      "type-body text-secondary mb-4"
+    end
+  end
+
+  defp pwa_native?(mode), do: mode == "native"
+
   # "PDF, 2,4 MB, hoje" (spec 1.6: metadados separados por vírgula).
   defp recent_meta(file) do
     [file_kind(file.mime), format_bytes(file.tamanho), relative_time(file.inserted_at)]
@@ -228,6 +256,8 @@ defmodule TainaWeb.HomeLive do
           navigate={~p"/documentos/enviar?#{[return_to: "/"]}"}
         />
       </:fab>
+      <div id="pwa-install-anchor" phx-hook="PwaInstallPrompt" hidden></div>
+      <.pwa_install_dialog mode={@pwa_prompt_mode} />
       <.hub_body hub={@hub} scope={@current_scope} />
     </Layouts.hub>
     """
@@ -357,6 +387,61 @@ defmodule TainaWeb.HomeLive do
         <.skeleton :if={is_nil(@recent_rows)} kind="list_row" count={2} />
       </section>
     </div>
+    """
+  end
+
+  attr :mode, :string, default: nil
+
+  defp pwa_install_dialog(assigns) do
+    ~H"""
+    <.dialog
+      id="pwa-install-dialog"
+      show={@mode != nil}
+      on_cancel={JS.push("dismiss_pwa_prompt")}
+    >
+      <h2 id="pwa-install-dialog-title" class="dialog__title type-h3">
+        {gettext("Instale o Tainá na tela inicial")}
+      </h2>
+      <p class={pwa_intro_class(@mode)}>
+        {gettext("Abrir pela tela inicial deixa o uso no dia a dia mais rápido, com cara de aplicativo, enquanto o aplicativo nativo ainda está sendo preparado.")}
+      </p>
+      <ol :if={@mode == "ios"} class="dialog__steps type-body-sm text-secondary">
+        <li>{gettext("Toque no botão Compartilhar na barra do navegador.")}</li>
+        <li>{gettext(~S(Escolha "Adicionar à Tela de Início".))}</li>
+      </ol>
+      <p :if={@mode == "browser"} class="dialog__hint type-body-sm text-secondary">
+        {gettext(~S(Use o menu do navegador e escolha "Instalar aplicativo" ou "Adicionar à tela inicial".))}
+      </p>
+      <div class="dialog__actions">
+        <.button
+          :if={pwa_native?(@mode)}
+          kind="secondary"
+          size="md"
+          class="flex-1"
+          phx-click="dismiss_pwa_prompt"
+        >
+          {gettext("Agora não")}
+        </.button>
+        <.button
+          :if={pwa_native?(@mode)}
+          kind="primary"
+          size="md"
+          class="flex-1"
+          phx-click="install_pwa"
+        >
+          {gettext("Instalar agora")}
+        </.button>
+        <.button
+          :if={not pwa_native?(@mode)}
+          kind="primary"
+          size="md"
+          class="flex-1"
+          phx-click="dismiss_pwa_prompt"
+        >
+          {gettext("Entendi")}
+        </.button>
+      </div>
+    </.dialog>
     """
   end
 end

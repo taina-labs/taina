@@ -209,6 +209,132 @@ const Share = {
   },
 };
 
+// Recomendacao de instalacao na tela inicial. O navegador diz o modo (evento
+// nativo, iOS Safari ou menu generico) e o servidor decide se mostra o
+// dialogo; o hook so escuta, mede e devolve eventos.
+const PWA_DISMISSED_KEY = "taina:pwa-install-dismissed";
+
+const isStandaloneMode = (win) =>
+  Boolean(
+    (win.matchMedia && win.matchMedia("(display-mode: standalone)").matches) ||
+      win.navigator?.standalone === true,
+  );
+
+const detectInstallMode = (win) => {
+  if (isStandaloneMode(win)) return "standalone";
+
+  const ua = win.navigator?.userAgent || "";
+  const touchPoints = win.navigator?.maxTouchPoints || 0;
+  const ios =
+    (/iPad|iPhone|iPod/.test(ua) ||
+      (/Macintosh/.test(ua) && touchPoints > 1)) &&
+    !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+
+  return ios ? "ios" : "browser";
+};
+
+const readPwaDismissed = () => {
+  try {
+    return window.localStorage.getItem(PWA_DISMISSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
+const writePwaDismissed = () => {
+  try {
+    window.localStorage.setItem(PWA_DISMISSED_KEY, "1");
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const PwaInstallPrompt = {
+  mounted() {
+    this.deferredPrompt = null;
+    this.timer = null;
+    this.announced = false;
+
+    // Mesmo quando o aviso nao aparece, os eventos do servidor ficam
+    // registrados: o gatilho de instalar e o de fechar nunca vazam.
+    this.handleEvent("pwa_prompt_dismissed", () => {
+      writePwaDismissed();
+    });
+    this.handleEvent("pwa_trigger_install", () => this.triggerInstall());
+
+    if (isStandaloneMode(window) || readPwaDismissed()) return;
+
+    this.onBeforeInstallPrompt = (e) => {
+      e.preventDefault();
+      this.deferredPrompt = e;
+      this.clearFallbackTimer();
+      this.announced = true;
+      this.pushEvent("pwa_prompt_ready", { mode: "native" });
+    };
+
+    this.onAppInstalled = () => {
+      writePwaDismissed();
+      this.deferredPrompt = null;
+      this.clearFallbackTimer();
+      this.pushEvent("dismiss_pwa_prompt", {});
+    };
+
+    window.addEventListener("beforeinstallprompt", this.onBeforeInstallPrompt);
+    window.addEventListener("appinstalled", this.onAppInstalled);
+
+    // Chromium pode disparar beforeinstallprompt logo depois do mount: 600ms
+    // de vantagem evita abrir o dialogo generico antes do nativo.
+    this.timer = window.setTimeout(() => {
+      this.timer = null;
+      if (this.announced || isStandaloneMode(window) || readPwaDismissed()) {
+        return;
+      }
+      this.announced = true;
+      this.pushEvent("pwa_prompt_ready", { mode: detectInstallMode(window) });
+    }, 600);
+  },
+
+  triggerInstall() {
+    if (!this.deferredPrompt) {
+      writePwaDismissed();
+      this.pushEvent("dismiss_pwa_prompt", {});
+      return;
+    }
+
+    const promptEvent = this.deferredPrompt;
+    this.deferredPrompt = null;
+
+    Promise.resolve(promptEvent.prompt())
+      .then(() => promptEvent.userChoice)
+      .catch(() => null)
+      .finally(() => {
+        writePwaDismissed();
+        this.pushEvent("dismiss_pwa_prompt", {});
+      });
+  },
+
+  clearFallbackTimer() {
+    if (this.timer) {
+      window.clearTimeout(this.timer);
+      this.timer = null;
+    }
+  },
+
+  destroyed() {
+    this.clearFallbackTimer();
+    if (this.onBeforeInstallPrompt) {
+      window.removeEventListener(
+        "beforeinstallprompt",
+        this.onBeforeInstallPrompt,
+      );
+    }
+    if (this.onAppInstalled) {
+      window.removeEventListener("appinstalled", this.onAppInstalled);
+    }
+  },
+};
+
 // Arrastar-e-soltar no navegador de arquivos: arrasta itens com [data-drag-id]
 // e solta sobre pastas (ou o "Início") marcadas com [data-drop-folder].
 // Delegação de eventos no container, um hook só cobre a lista inteira.
@@ -433,6 +559,7 @@ export default {
   UploadQueueHook,
   VideoFallback,
   Share,
+  PwaInstallPrompt,
   FlashAutoDismiss,
   DnD,
   ModalTrap,

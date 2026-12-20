@@ -128,6 +128,85 @@ defmodule TainaWeb.HomeLiveTest do
            )
   end
 
+  test "instalação: diálogo escondido por padrão e âncora do hook no hub", %{conn: conn} do
+    tekoa = tekoa_fixture()
+    ana = active_ava_fixture(tekoa, %{display_name: "Ana"})
+
+    {:ok, lv, _html} = conn |> log_in(ana) |> live(~p"/")
+
+    assert has_element?(
+             lv,
+             ~S(#pwa-install-anchor[phx-hook="PwaInstallPrompt"][hidden])
+           )
+
+    refute has_element?(lv, "#pwa-install-dialog")
+  end
+
+  test "instalação: modo nativo oferece instalar agora ou depois", %{conn: conn} do
+    tekoa = tekoa_fixture()
+    ana = active_ava_fixture(tekoa, %{display_name: "Ana"})
+
+    {:ok, lv, _html} = conn |> log_in(ana) |> live(~p"/")
+
+    html = render_hook(lv, "pwa_prompt_ready", %{"mode" => "native"})
+
+    assert html =~ "Instale o Tainá na tela inicial"
+    assert has_element?(lv, "#pwa-install-dialog")
+    assert has_element?(lv, "#pwa-install-dialog", "Instalar agora")
+    assert has_element?(lv, "#pwa-install-dialog", "Agora não")
+    refute html =~ "Compartilhar"
+
+    lv |> element("#pwa-install-dialog button", "Instalar agora") |> render_click()
+    assert_push_event(lv, "pwa_trigger_install", %{})
+
+    lv |> element("#pwa-install-dialog button", "Agora não") |> render_click()
+    refute has_element?(lv, "#pwa-install-dialog")
+    assert_push_event(lv, "pwa_prompt_dismissed", %{})
+  end
+
+  test "instalação: modo iOS mostra os passos do Safari", %{conn: conn} do
+    tekoa = tekoa_fixture()
+    ana = active_ava_fixture(tekoa, %{display_name: "Ana"})
+
+    {:ok, lv, _html} = conn |> log_in(ana) |> live(~p"/")
+
+    html = render_hook(lv, "pwa_prompt_ready", %{"mode" => "ios"})
+
+    assert html =~ "Compartilhar"
+    assert html =~ "Adicionar à Tela de Início"
+    assert has_element?(lv, "#pwa-install-dialog", "Entendi")
+    refute html =~ "Instalar agora"
+
+    lv |> element("#pwa-install-dialog button", "Entendi") |> render_click()
+    refute has_element?(lv, "#pwa-install-dialog")
+    assert_push_event(lv, "pwa_prompt_dismissed", %{})
+  end
+
+  test "instalação: modo navegador mostra o caminho pelo menu", %{conn: conn} do
+    tekoa = tekoa_fixture()
+    ana = active_ava_fixture(tekoa, %{display_name: "Ana"})
+
+    {:ok, lv, _html} = conn |> log_in(ana) |> live(~p"/")
+
+    html = render_hook(lv, "pwa_prompt_ready", %{"mode" => "browser"})
+
+    assert html =~ "Instalar aplicativo"
+    assert html =~ "Adicionar à tela inicial"
+    assert has_element?(lv, "#pwa-install-dialog", "Entendi")
+    refute html =~ "Compartilhar"
+  end
+
+  test "instalação: modo inválido mantém o diálogo escondido", %{conn: conn} do
+    tekoa = tekoa_fixture()
+    ana = active_ava_fixture(tekoa, %{display_name: "Ana"})
+
+    {:ok, lv, _html} = conn |> log_in(ana) |> live(~p"/")
+
+    render_hook(lv, "pwa_prompt_ready", %{"mode" => "invalid"})
+
+    refute has_element?(lv, "#pwa-install-dialog")
+  end
+
   test "degradado: cartão de erro no topo e seções viram esqueleto", %{conn: _conn} do
     tekoa = tekoa_fixture(%{name: "Quilombo do Café"})
     ana = active_ava_fixture(tekoa, %{display_name: "Ana"})
