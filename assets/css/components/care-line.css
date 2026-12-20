@@ -11,6 +11,7 @@
   background: var(--surface-raised);
   border: var(--border-hairline) solid var(--border-subtle);
   border-radius: var(--radius-lg);
+  transition: border-color 120ms ease, background-color 120ms ease;
 }
 
 /* quadradinho do ícone no acento do Maracá (pedidos) */
@@ -46,4 +47,11 @@
 /* alvo de toque: o card inteiro é o link, então a linha já passa de --size-touch */
 .care-line:hover {
   border-color: var(--border-strong);
+  background: var(--surface-high);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .care-line {
+    transition: none;
+  }
 }

@@ -35,3 +35,9 @@
 .progress__fill--warning {
   background: var(--feedback-warning);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .progress__fill {
+    transition: none;
+  }
+}

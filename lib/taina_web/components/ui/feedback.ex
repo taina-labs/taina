@@ -131,7 +131,7 @@ defmodule TainaWeb.UI.Feedback do
 
       <.skeleton kind="list_row" count={4} />
       <.skeleton kind="photo_grid" count={12} />
-      <.skeleton class="h-4 w-32" />
+      <.skeleton class="skeleton--line" />
   """
   attr :kind, :string, default: nil, values: [nil, "list_row", "photo_grid", "card"]
   attr :count, :integer, default: 1, doc: "quantidade de unidades (só com kind)"

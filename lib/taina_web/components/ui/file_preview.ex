@@ -34,7 +34,7 @@ defmodule TainaWeb.UI.FilePreview do
           phx-hook="VideoFallback"
           class="w-full"
         ></video>
-        <div :if={@video_preview_unavailable} class="col gap-3 center p-6" role="status">
+        <div :if={@video_preview_unavailable} class="col gap-3 center p-4" role="status">
           <.service_square mark="video" size="lg" />
           <p class="type-body-sm text-muted text-center">
             {gettext("Este navegador não consegue tocar este vídeo.")}

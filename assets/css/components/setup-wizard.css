@@ -10,6 +10,10 @@
   min-width: 0;
 }
 
+.setup-wizard__submit {
+  margin-top: auto;
+}
+
 .setup-wizard__header,
 .login-wizard__header {
   display: flex;
@@ -52,6 +56,10 @@
   .setup-wizard__brand {
     display: block;
     margin-bottom: var(--space-6);
+  }
+
+  .setup-wizard__submit {
+    margin-top: var(--space-2);
   }
 
   .login-wizard__header {

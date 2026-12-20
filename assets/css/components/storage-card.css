@@ -41,6 +41,7 @@
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   color: var(--text-primary);
+  transition: border-color 120ms ease, background-color 120ms ease;
 }
 
 .storage-card__link:hover {
@@ -64,4 +65,10 @@
 .storage-card__hint {
   font-size: var(--font-size-sm);
   color: var(--feedback-warning);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .storage-card__link {
+    transition: none;
+  }
 }

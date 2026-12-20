@@ -9,6 +9,7 @@
   height: var(--size-touch);
   border-radius: var(--radius-md);
   color: var(--text-secondary);
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
 .icon-button:hover {
@@ -29,4 +30,14 @@
 /* press feedback: the control sinks 1px while active (DESIGN.md, motion) */
 .icon-button:active {
   transform: translateY(1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon-button {
+    transition: none;
+  }
+
+  .icon-button:active {
+    transform: none;
+  }
 }

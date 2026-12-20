@@ -293,8 +293,12 @@ defmodule TainaWeb.SetupLive do
             errors={List.wrap(@errors["community_name"])}
             autofocus
           />
-          <div class="flex-1"></div>
-          <.button type="submit" kind="primary" class="w-full" phx-disable-with={gettext("Começar...")}>
+          <.button
+            type="submit"
+            kind="primary"
+            class="w-full setup-wizard__submit"
+            phx-disable-with={gettext("Começar...")}
+          >
             {gettext("Começar")}
           </.button>
         </form>
@@ -349,8 +353,12 @@ defmodule TainaWeb.SetupLive do
           >
             <:trailing><.password_toggle target="setup_password" /></:trailing>
           </.field>
-          <div class="flex-1"></div>
-          <.button type="submit" kind="primary" class="w-full" phx-disable-with={gettext("Continuar...")}>
+          <.button
+            type="submit"
+            kind="primary"
+            class="w-full setup-wizard__submit"
+            phx-disable-with={gettext("Continuar...")}
+          >
             {gettext("Continuar")}
           </.button>
         </form>
@@ -433,9 +441,12 @@ defmodule TainaWeb.SetupLive do
             <p class="type-body-sm text-muted">{gettext("Quem cuida pode mudar o limite depois.")}</p>
           </.card>
 
-          <div class="flex-1"></div>
-
-          <.button type="submit" kind="primary" class="w-full" phx-disable-with={gettext("Criando...")}>
+          <.button
+            type="submit"
+            kind="primary"
+            class="w-full setup-wizard__submit"
+            phx-disable-with={gettext("Criando...")}
+          >
             {gettext("Criar a nuvem da comunidade")}
           </.button>
         </form>

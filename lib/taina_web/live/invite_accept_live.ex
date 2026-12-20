@@ -107,7 +107,7 @@ defmodule TainaWeb.InviteAcceptLive do
           <p class="type-body text-secondary">{invite_body(@community_name)}</p>
         </div>
 
-        <div class="col gap-2 mb-5">
+        <div class="col gap-2 mb-6">
           <p class="type-label">{gettext("Sua casa é só sua")}</p>
           <p class="type-label">{gettext("A praça é de todos")}</p>
         </div>

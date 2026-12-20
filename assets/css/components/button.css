@@ -92,3 +92,13 @@
 .button:active {
   transform: translateY(1px);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .button {
+    transition: none;
+  }
+
+  .button:active {
+    transform: none;
+  }
+}

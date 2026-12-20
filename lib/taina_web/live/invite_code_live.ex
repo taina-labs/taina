@@ -83,7 +83,7 @@ defmodule TainaWeb.InviteCodeLive do
           spellcheck="false"
           required
         />
-        <.button type="submit" kind="primary" class="w-full" phx-disable-with={gettext("Abrindo...")}>
+        <.button type="submit" kind="primary" class="w-full mt-2" phx-disable-with={gettext("Abrindo...")}>
           {gettext("Continuar")}
         </.button>
       </form>

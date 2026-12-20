@@ -36,8 +36,8 @@
 
 /* o quadradinho da esquerda tem o tamanho do service_square do bloco .list */
 .skeleton__mark {
-  width: var(--size-control-md);
-  height: var(--size-control-md);
+  width: var(--space-10);
+  height: var(--space-10);
   flex-shrink: 0;
   background: var(--surface-raised);
   border-radius: var(--radius-md);
@@ -51,16 +51,28 @@
   gap: var(--space-2);
 }
 
-/* espelho do rítmo da .photo-grid (2 colunas no mobile, 6 do tablet em diante) */
+/* espelho da .photo-grid (3 colunas no mobile, 4 do tablet em diante) */
 .skeleton--photo-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--gap-photo);
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
 }
 
 .skeleton__tile {
   aspect-ratio: 1;
+  border-radius: var(--radius-sm);
   background: var(--surface-raised);
+}
+
+@media (min-width: 768px) {
+  .skeleton--photo-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--space-4);
+  }
+
+  .skeleton__tile {
+    aspect-ratio: var(--ratio-photo-desktop);
+  }
 }
 
 .skeleton--card {

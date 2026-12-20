@@ -229,7 +229,7 @@ defmodule TainaWeb.UI.Media do
 
     ~H"""
     <div class={["dropzone", "dropzone--uploading"]} {@rest}>
-      <p class="dropzone__title dropzone__title--uploading">
+      <p class="dropzone__title">
         {@progress_label}
       </p>
       <p class="dropzone__percent">{@entry.progress}%</p>

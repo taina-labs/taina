@@ -41,3 +41,9 @@
   font-size: var(--font-size-sm);
   color: var(--text-muted);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .service-card {
+    transition: none;
+  }
+}

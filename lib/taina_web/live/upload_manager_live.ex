@@ -439,16 +439,17 @@ defmodule TainaWeb.UploadManagerLive do
           <span class="upload-error-details__ref">
             {gettext("Ref: %{reference}", reference: @reference)}
           </span>
-          <button
+          <.button
             id={@id}
-            type="button"
-            class="button button--ghost button--sm upload-error-details__copy"
+            kind="ghost"
+            size="sm"
+            class="upload-error-details__copy"
             phx-hook="Clipboard"
             data-copy={@reference}
             aria-label={gettext("Copiar referencia do erro")}
           >
             {gettext("Copiar")}
-          </button>
+          </.button>
         </div>
       </div>
     </details>
@@ -521,7 +522,7 @@ defmodule TainaWeb.UploadManagerLive do
       <div id="upload-manager-full" hidden={not @visible?}>
         <main
           id="upload-manager-main-content"
-          class="page-narrow pb-20 shell__content measure-md mx-auto"
+          class="shell__content measure-md mx-auto"
         >
           <p class="type-body-sm text-secondary mb-3">{destination_label(@route_context)}</p>
 
@@ -581,9 +582,9 @@ defmodule TainaWeb.UploadManagerLive do
               </p>
             </div>
             <div class="error-card__actions">
-              <.link navigate={~p"/armazenamento"} class="button button--secondary button--sm">
+              <.button kind="secondary" size="sm" navigate={~p"/armazenamento"}>
                 {gettext("Ver espaço")}
-              </.link>
+              </.button>
             </div>
           </div>
 
@@ -607,15 +608,11 @@ defmodule TainaWeb.UploadManagerLive do
                 <div class="list-row__body col gap-1">
                   <p class="list-row__title">{item.name}</p>
                   <div class="row gap-2">
-                    <div
-                      class="progress flex-1"
-                      role="progressbar"
-                      aria-label={gettext("Progresso de %{name}", name: item.name)}
-                      aria-valuemin="0"
-                      aria-valuemax="100"
-                      aria-valuenow={item.percent}
-                    >
-                      <span class="progress__fill" style={"width: #{item.percent}%"} />
+                    <div class="flex-1">
+                      <.progress
+                        value={item.percent}
+                        label={gettext("Progresso de %{name}", name: item.name)}
+                      />
                     </div>
                     <span class="type-body-sm text-secondary">
                       {gettext("%{percent}%", percent: item.percent)}
@@ -623,15 +620,15 @@ defmodule TainaWeb.UploadManagerLive do
                   </div>
                 </div>
                 <div class="list-row__actions">
-                  <button
-                    type="button"
-                    class="button button--ghost button--sm"
+                  <.button
+                    kind="ghost"
+                    size="sm"
                     aria-label={gettext("Cancelar o envio de %{name}", name: item.name)}
                     phx-click="cancel_upload"
                     phx-value-id={item.id}
                   >
                     {gettext("Cancelar")}
-                  </button>
+                  </.button>
                 </div>
               </li>
 
@@ -646,15 +643,15 @@ defmodule TainaWeb.UploadManagerLive do
                   <p class="list-row__meta">{gettext("Na fila")}</p>
                 </div>
                 <div class="list-row__actions">
-                  <button
-                    type="button"
-                    class="button button--ghost button--sm"
+                  <.button
+                    kind="ghost"
+                    size="sm"
                     aria-label={gettext("Cancelar o envio de %{name}", name: item.name)}
                     phx-click="cancel_upload"
                     phx-value-id={item.id}
                   >
                     {gettext("Cancelar")}
-                  </button>
+                  </.button>
                 </div>
               </li>
 
@@ -675,15 +672,15 @@ defmodule TainaWeb.UploadManagerLive do
                   />
                 </div>
                 <div class="list-row__actions">
-                  <button
-                    type="button"
-                    class="button button--ghost button--sm"
+                  <.button
+                    kind="ghost"
+                    size="sm"
                     aria-label={gettext("Dispensar falha de %{name}", name: item.name)}
                     phx-click="dismiss_failed"
                     phx-value-id={item.id}
                   >
                     {gettext("Dispensar")}
-                  </button>
+                  </.button>
                 </div>
               </li>
 
@@ -710,13 +707,14 @@ defmodule TainaWeb.UploadManagerLive do
                   />
                 </div>
                 <div :if={file_path = completed_file_path(upload)} class="list-row__actions">
-                  <.link
+                  <.button
+                    kind="ghost"
+                    size="sm"
                     navigate={file_path}
-                    class="button button--ghost button--sm"
                     aria-label={gettext("Abrir %{name}", name: upload.filename)}
                   >
                     {gettext("Abrir")}
-                  </.link>
+                  </.button>
                 </div>
               </li>
             </ul>
@@ -728,40 +726,40 @@ defmodule TainaWeb.UploadManagerLive do
               role="region"
               aria-label={gettext("Próximos passos")}
             >
-              <.link
+              <.button
                 :if={@route_context.folder_rkey}
+                kind="primary"
+                size="sm"
                 navigate={~p"/documentos/pasta/#{@route_context.folder_rkey}"}
-                class="button button--primary button--sm"
               >
                 {gettext("Abrir pasta")}
-              </.link>
-              <.link
+              </.button>
+              <.button
+                kind={if(@route_context.folder_rkey, do: "secondary", else: "primary")}
+                size="sm"
                 navigate={~p"/documentos"}
-                class={[
-                  "button",
-                  if(@route_context.folder_rkey, do: "button--secondary", else: "button--primary"),
-                  "button--sm"
-                ]}
               >
                 {gettext("Ver em Documentos")}
-              </.link>
-              <.link
+              </.button>
+              <.button
                 :if={@has_completed_media?}
+                kind="secondary"
+                size="sm"
                 navigate={~p"/galeria"}
-                class="button button--secondary button--sm"
               >
                 {gettext("Ver na Galeria")}
-              </.link>
+              </.button>
             </div>
 
-            <button
+            <.button
               :if={@client_failed != []}
-              type="button"
-              class="button button--ghost button--sm mt-3"
+              kind="ghost"
+              size="sm"
+              class="mt-3"
               phx-click="clear_failed"
             >
               {gettext("Limpar falhas")}
-            </button>
+            </.button>
           </section>
         </main>
       </div>
