@@ -7,6 +7,7 @@ defmodule Taina.Ybira do
   alias Taina.Ybira.Folders
   alias Taina.Ybira.Storage
   alias Taina.Ybira.Trash
+  alias Taina.Ybira.ZipEntries
   alias Ypy.Scope
   alias Ypy.Ybira.File
 
@@ -29,6 +30,16 @@ defmodule Taina.Ybira do
 
   @doc "Delegates the check_capacity operation to its Ybira submodule."
   defdelegate check_capacity(scope, byte_size), to: Storage
+
+  @doc "Delegates the collect_batch_zip_entries operation to its Ybira submodule."
+  @spec collect_batch_zip_entries(scope(), [text()], [text()]) ::
+          {:ok, %{archive_name: text(), entries: [map()]}} | {:error, term()}
+  defdelegate collect_batch_zip_entries(scope, file_rkeys, folder_rkeys), to: ZipEntries
+
+  @doc "Delegates the collect_folder_zip_entries operation to its Ybira submodule."
+  @spec collect_folder_zip_entries(scope(), text()) ::
+          {:ok, %{archive_name: text(), entries: [map()]}} | {:error, term()}
+  defdelegate collect_folder_zip_entries(scope, folder_rkey), to: ZipEntries
 
   @doc "Delegates the count_files operation to its Ybira submodule."
   defdelegate count_files(scope), to: Storage
@@ -129,7 +140,7 @@ defmodule Taina.Ybira do
   defdelegate photo_metadata(scope, file), to: Files
 
   @doc "Delegates the photos_metadata operation to its Ybira submodule."
-  @spec photos_metadata(scope(), [id()]) :: {:ok, %{id() => metadata()}}
+  @spec photos_metadata(scope(), [id()]) :: {:ok, %{id() => metadata()}} | {:error, term()}
   defdelegate photos_metadata(scope, file_ids), to: Files
 
   @doc "Delegates the public_resource_names operation to its Ybira submodule."

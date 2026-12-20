@@ -36,6 +36,11 @@ defmodule TainaWeb.Router do
     plug :fetch_session
   end
 
+  pipeline :authenticated_post do
+    plug :fetch_session
+    plug :protect_from_forgery
+  end
+
   pipeline :web_upload do
     plug :fetch_session
     plug :protect_from_forgery
@@ -159,8 +164,15 @@ defmodule TainaWeb.Router do
     pipe_through :authenticated
 
     get "/files/trash/:rkey", FileController, :trash_download
+    get "/files/folder/:rkey/zip", FileController, :folder_zip
     get "/files/:rkey", FileController, :download
     get "/files/:rkey/thumbnail/:size", FileController, :thumbnail
+  end
+
+  scope "/", TainaWeb do
+    pipe_through :authenticated_post
+
+    post "/files/batch-download", FileController, :batch_download
   end
 
   scope "/", TainaWeb do

@@ -14,6 +14,7 @@ defmodule TainaWeb.FileController do
   alias Taina.Scope
   alias Taina.Ybira
   alias TainaWeb.FileServing
+  alias TainaWeb.ZipStream
 
   def download(conn, %{"rkey" => rkey}) do
     with {:ok, ava} <- Maraca.get_session_user(conn),
@@ -55,5 +56,44 @@ defmodule TainaWeb.FileController do
       {:error, :not_authenticated} -> redirect(conn, to: ~p"/login")
       {:error, :not_found} -> send_resp(conn, 404, "")
     end
+  end
+
+  def folder_zip(conn, %{"rkey" => rkey}) do
+    with {:ok, ava} <- Maraca.get_session_user(conn),
+         scope = Scope.for_ava(ava),
+         {:ok, %{archive_name: name, entries: entries}} <- Ybira.collect_folder_zip_entries(scope, rkey) do
+      ZipStream.stream_to_conn(conn, name, entries)
+    else
+      {:error, reason} ->
+        send_zip_error(conn, reason, gettext("Esta pasta não tem arquivos para baixar."))
+    end
+  end
+
+  def batch_download(conn, params) do
+    file_rkeys = List.wrap(params["files"])
+    folder_rkeys = List.wrap(params["folders"])
+
+    with {:ok, ava} <- Maraca.get_session_user(conn),
+         scope = Scope.for_ava(ava),
+         {:ok, %{archive_name: name, entries: entries}} <-
+           Ybira.collect_batch_zip_entries(scope, file_rkeys, folder_rkeys) do
+      ZipStream.stream_to_conn(conn, name, entries)
+    else
+      {:error, reason} ->
+        send_zip_error(conn, reason, gettext("Nenhum arquivo selecionado para baixar."))
+    end
+  end
+
+  defp send_zip_error(conn, :not_authenticated, _empty_message), do: redirect(conn, to: ~p"/login")
+  defp send_zip_error(conn, :forbidden, _empty_message), do: send_resp(conn, 403, "")
+  defp send_zip_error(conn, :not_found, _empty_message), do: send_resp(conn, 404, "")
+  defp send_zip_error(conn, :empty, message), do: send_resp(conn, 422, message)
+
+  defp send_zip_error(conn, :too_many_files, _empty_message) do
+    send_resp(conn, 413, gettext("Limite de 200 arquivos por download em pacote excedido."))
+  end
+
+  defp send_zip_error(conn, :too_large, _empty_message) do
+    send_resp(conn, 413, gettext("Limite de 1 GB por download em pacote excedido."))
   end
 end

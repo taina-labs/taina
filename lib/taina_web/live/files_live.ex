@@ -665,12 +665,43 @@ defmodule TainaWeb.FilesLive do
           <h2 class="type-h2">{@folder.nome}</h2>
           <p class="type-caption text-muted">{folder_meta(@file_count, @folder.updated_at)}</p>
         </div>
-        <.sort_pills :if={@item_count > 1} folder_rkey={@folder_rkey} zona={@zona} sort_key={@sort_key} />
+        <div class="row gap-2">
+          <.sort_pills :if={@item_count > 1} folder_rkey={@folder_rkey} zona={@zona} sort_key={@sort_key} />
+          <.button
+            :if={@item_count > 0}
+            id="folder-download-zip"
+            kind="secondary"
+            size="sm"
+            icon="download"
+            href={~p"/files/folder/#{@folder.rkey}/zip"}
+            download
+          >
+            {gettext("Baixar (.zip)")}
+          </.button>
+        </div>
       </div>
 
       <div :if={MapSet.size(@selection) > 0} id="files-selection-toolbar" class="selection-toolbar row between mb-4">
         <span class="selection-toolbar__count">{selection_name(MapSet.size(@selection))}</span>
         <div class="selection-toolbar__actions row gap-2">
+          <form id="batch-download-form" method="post" action={~p"/files/batch-download"}>
+            <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+            <input
+              :for={rkey <- selected_rkeys(@selection, "file")}
+              type="hidden"
+              name="files[]"
+              value={rkey}
+            />
+            <input
+              :for={rkey <- selected_rkeys(@selection, "folder")}
+              type="hidden"
+              name="folders[]"
+              value={rkey}
+            />
+            <.button type="submit" kind="secondary" size="sm">
+              {gettext("Baixar (.zip)")}
+            </.button>
+          </form>
           <.button
             :if={selection_has_zona?(@selection_zones, :casa)}
             kind="secondary"
@@ -926,6 +957,9 @@ defmodule TainaWeb.FilesLive do
       </:item>
       <:item :if={:baixar in @actions} icon="download" href={~p"/files/#{@id}"} download>
         {gettext("Baixar")}
+      </:item>
+      <:item :if={:baixar_zip in @actions} icon="download" href={~p"/files/folder/#{@id}/zip"} download>
+        {gettext("Baixar (.zip)")}
       </:item>
       <:item
         :if={:publicar in @actions}

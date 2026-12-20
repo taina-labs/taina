@@ -162,6 +162,23 @@ defmodule TainaWeb.FilesLiveTest do
       assert has_element?(lv, ".service-header__back-label", "Início")
     end
 
+    test "a pasta com arquivos oferece Baixar (.zip) no cabeçalho", %{
+      conn: conn,
+      scope: scope,
+      ava: ava
+    } do
+      {:ok, folder} = Ybira.create_folder(scope, %{name: "Atas"})
+      {:ok, _} = Ybira.upload(scope, tmp_upload_fixture("oi", "marco.txt"), folder_rkey: folder.rkey)
+
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/pasta/#{folder.rkey}")
+
+      assert has_element?(
+               lv,
+               ~s(#folder-download-zip[href="/files/folder/#{folder.rkey}/zip"][download]),
+               "Baixar (.zip)"
+             )
+    end
+
     test "a linha da pasta diz quantos itens ela tem (board: Pasta, 4 itens)", %{
       conn: conn,
       scope: scope,
@@ -329,6 +346,20 @@ defmodule TainaWeb.FilesLiveTest do
       assert has_element?(lv, ~s(#item-file-#{file.rkey}), "Ações do arquivo")
     end
 
+    test "o menu da pasta oferece Abrir e Baixar (.zip)", %{conn: conn, scope: scope, ava: ava} do
+      {:ok, folder} = Ybira.create_folder(scope, %{name: "Atas"})
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/casa")
+
+      assert has_element?(lv, ~s(#item-folder-#{folder.rkey}-panel), "Abrir")
+      assert has_element?(lv, ~s(#item-folder-#{folder.rkey}-panel), "Baixar (.zip)")
+
+      assert has_element?(
+               lv,
+               ~s(#item-folder-#{folder.rkey}-panel a[href="/files/folder/#{folder.rkey}/zip"][download]),
+               "Baixar (.zip)"
+             )
+    end
+
     test "o menu da praça troca a ação de zona: Voltar para a casa, não Publicar", %{
       conn: conn,
       scope: scope,
@@ -492,6 +523,35 @@ defmodule TainaWeb.FilesLiveTest do
 
       refute has_element?(lv, ".selection-checkbox__spacer")
       refute has_element?(lv, ".selection-checkbox")
+    end
+
+    test "a seleção de arquivos e pastas monta o formulário de download em pacote", %{
+      conn: conn,
+      scope: scope,
+      ava: ava
+    } do
+      {:ok, folder} = Ybira.create_folder(scope, %{name: "Atas"})
+      {:ok, file} = Ybira.upload(scope, tmp_upload_fixture("oi", "estatuto.txt"))
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/casa")
+
+      refute has_element?(lv, "#batch-download-form")
+
+      lv |> element(~s(input[phx-value-kind="file"][phx-value-id="#{file.rkey}"])) |> render_click()
+      lv |> element(~s(input[phx-value-kind="folder"][phx-value-id="#{folder.rkey}"])) |> render_click()
+
+      assert has_element?(lv, "#batch-download-form", "Baixar (.zip)")
+
+      assert has_element?(
+               lv,
+               ~s(#batch-download-form input[name="files[]"][value="#{file.rkey}"])
+             )
+
+      assert has_element?(
+               lv,
+               ~s(#batch-download-form input[name="folders[]"][value="#{folder.rkey}"])
+             )
+
+      assert has_element?(lv, ~S(#batch-download-form button[type="submit"]), "Baixar (.zip)")
     end
 
     test "move vários arquivos para a mesma pasta", %{conn: conn, scope: scope, ava: ava} do

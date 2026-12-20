@@ -179,9 +179,18 @@ defmodule TainaWeb.Files.ViewModel do
   def parse_sort(_other), do: {"recentes", {:date, :desc}}
 
   def row_actions(%File{} = file, scope), do: own_actions(file, scope, [:abrir, :baixar])
-  def row_actions(%Folder{} = folder, scope), do: own_actions(folder, scope, [:abrir])
+  def row_actions(%Folder{} = folder, scope), do: own_actions(folder, scope, [:abrir, :baixar_zip])
 
   def selected?(selection, kind, id), do: MapSet.member?(selection, {kind, id})
+
+  def selected_rkeys(selection, kind) when kind in ["file", "folder"] do
+    selection
+    |> Enum.flat_map(fn
+      {^kind, rkey} -> [rkey]
+      _other -> []
+    end)
+    |> Enum.sort()
+  end
 
   def selected_folder_ids(items) do
     for %{kind: "folder", item: %Folder{id: id}} <- items, do: id
