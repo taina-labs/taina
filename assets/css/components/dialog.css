@@ -14,7 +14,7 @@
   justify-content: center;
   padding-top: calc(var(--space-4) + var(--safe-top-bar));
   background: var(--surface-scrim);
-  animation: dialog-overlay-in 150ms ease backwards;
+  animation: dialog-overlay-in var(--motion-fast) var(--ease-out) backwards;
 }
 
 .dialog__panel {
@@ -30,7 +30,7 @@
     calc(var(--space-4) + var(--safe-right));
   padding-bottom: calc(var(--space-6) + var(--safe-bottom));
   box-shadow: var(--elevation-lifted);
-  animation: dialog-in 240ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+  animation: dialog-in var(--motion-base) var(--ease-out) backwards;
 }
 
 .dialog__title {

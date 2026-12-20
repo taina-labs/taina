@@ -21,7 +21,7 @@
   margin-inline: calc(var(--space-3) * -1);
   border-radius: var(--radius-md);
   text-decoration: none;
-  transition: background-color 140ms ease;
+  transition: background-color var(--motion-fast) var(--ease-standard);
 }
 
 .status-line--link:hover {
@@ -36,7 +36,7 @@
 .status-line__chevron {
   color: var(--text-faint);
   flex-shrink: 0;
-  transition: transform 140ms ease, color 140ms ease;
+  transition: transform var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
 }
 
 .status-line--link:hover .status-line__chevron {

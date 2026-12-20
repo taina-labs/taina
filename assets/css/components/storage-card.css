@@ -51,12 +51,16 @@
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   color: var(--text-primary);
-  transition: border-color 120ms ease, background-color 120ms ease;
+  transition: border-color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
 }
 
 .storage-card__link:hover {
   border-color: var(--border-strong);
   background: var(--surface-raised);
+}
+
+.storage-card__link:active {
+  transform: translateY(var(--motion-press-y));
 }
 
 /* a barra de progresso é o bloco .progress composto por dentro */
@@ -80,5 +84,9 @@
 @media (prefers-reduced-motion: reduce) {
   .storage-card__link {
     transition: none;
+  }
+
+  .storage-card__link:active {
+    transform: none;
   }
 }

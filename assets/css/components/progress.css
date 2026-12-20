@@ -14,7 +14,7 @@
   border-radius: var(--radius-pill);
   background: var(--brand-primary);
   transform-origin: left;
-  transition: transform 200ms ease;
+  transition: transform var(--motion-slow) var(--ease-out);
 }
 
 .progress__fill--success {

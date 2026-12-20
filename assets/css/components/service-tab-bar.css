@@ -30,7 +30,7 @@
   min-height: var(--size-touch);
   color: var(--nav-idle);
   font-size: var(--font-size-xs);
-  transition: color 140ms ease, border-color 140ms ease;
+  transition: color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard);
 }
 
 .service-tab-bar__item--selected {

@@ -11,6 +11,7 @@
   background: var(--surface-default);
   border: var(--border-hairline) solid var(--border-subtle);
   border-radius: var(--radius-lg);
+  transition: border-color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard);
 }
 
 /* Penpot State: selected */
@@ -72,6 +73,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  transition: border-color var(--motion-fast) var(--ease-standard);
 }
 
 .radio-card--selected .radio-card__ring {
@@ -84,4 +86,11 @@
   height: var(--space-3);
   border-radius: var(--radius-pill);
   background: var(--feedback-success);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radio-card,
+  .radio-card__ring {
+    transition: none;
+  }
 }

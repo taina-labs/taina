@@ -26,7 +26,7 @@
      NÃO persiste o `transform` ao terminar, um transform permanente criaria
      um stacking context que prenderia modais (position: fixed) atrás das
      camadas fixas. */
-  animation: page-in 220ms ease backwards;
+  animation: page-in var(--motion-base) var(--ease-out) backwards;
 }
 
 /* Transição suave de página: cada navegação (live_redirect) remonta o

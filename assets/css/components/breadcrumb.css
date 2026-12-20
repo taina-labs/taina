@@ -52,7 +52,7 @@
   line-height: var(--size-touch);
   color: var(--text-muted);
   border-radius: var(--radius-sm);
-  transition: color 140ms ease;
+  transition: color var(--motion-fast) var(--ease-standard);
 }
 
 a.breadcrumb__link:hover {

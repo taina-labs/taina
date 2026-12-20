@@ -13,7 +13,7 @@
   border: var(--border-hairline) solid var(--border-subtle);
   border-radius: var(--radius-md);
   color: var(--text-faint);
-  transition: border-color 120ms ease, box-shadow 120ms ease;
+  transition: border-color var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
 }
 
 .search input {
@@ -81,7 +81,7 @@
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   text-decoration: none;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  transition: background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
 }
 
 .gallery-zones__pill:hover {
@@ -135,7 +135,7 @@
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   text-decoration: none;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  transition: background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
 }
 
 .sort-pills__item:hover {
@@ -206,7 +206,7 @@
   font-weight: var(--font-weight-semibold);
   cursor: pointer;
   user-select: none;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  transition: background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
 }
 
 .saude-details__summary::-webkit-details-marker {
@@ -227,7 +227,7 @@
 .saude-details__chevron {
   color: var(--text-faint);
   flex-shrink: 0;
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms ease;
+  transition: transform var(--motion-base) var(--ease-out), color var(--motion-fast) var(--ease-standard);
 }
 
 .saude-details[open] .saude-details__chevron {
@@ -240,7 +240,7 @@
 }
 
 .saude-details[open] .saude-details__body {
-  animation: saude-details-in 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: saude-details-in var(--motion-base) var(--ease-out) backwards;
 }
 
 @keyframes saude-details-in {

@@ -56,6 +56,7 @@
   min-height: var(--size-touch);
   padding: 0 var(--space-1);
   color: var(--text-secondary);
+  transition: color var(--motion-fast) var(--ease-standard);
 }
 
 .service-header__back:hover {
@@ -79,5 +80,11 @@
   .service-header__top {
     padding-right: calc(var(--space-6) + var(--safe-right));
     padding-left: calc(var(--space-6) + var(--safe-left));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .service-header__back {
+    transition: none;
   }
 }

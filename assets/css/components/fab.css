@@ -18,6 +18,7 @@
   background: var(--brand-primary);
   color: var(--text-on-brand);
   box-shadow: var(--elevation-lifted);
+  transition: background-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
 }
 
 .fab__label {

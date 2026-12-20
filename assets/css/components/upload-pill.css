@@ -13,7 +13,7 @@
   background: var(--surface-raised);
   box-shadow: var(--elevation-soft);
   color: var(--text-primary);
-  animation: upload-pill-in 180ms ease-out;
+  animation: upload-pill-in var(--motion-base) var(--ease-out);
 }
 
 .upload-pill__trigger {
@@ -27,8 +27,8 @@
   color: inherit;
   text-decoration: none;
   transition:
-    background-color 160ms ease,
-    transform 160ms ease;
+    background-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
 }
 
 .upload-pill__trigger:hover {

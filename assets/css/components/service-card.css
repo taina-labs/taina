@@ -12,13 +12,18 @@
   border: var(--border-hairline) solid var(--border-subtle);
   border-radius: var(--radius-lg);
   transition:
-    border-color 120ms ease,
-    background-color 120ms ease;
+    border-color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard);
 }
 
 .service-card:hover {
   border-color: var(--border-strong);
   background: var(--surface-raised);
+}
+
+.service-card:active {
+  transform: translateY(var(--motion-press-y));
 }
 
 .service-card[aria-disabled="true"] {
@@ -45,5 +50,9 @@
 @media (prefers-reduced-motion: reduce) {
   .service-card {
     transition: none;
+  }
+
+  .service-card:active {
+    transform: none;
   }
 }

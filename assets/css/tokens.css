@@ -241,4 +241,13 @@
   --z-scrim: 54;
   --z-overlay: 55;
   --z-flash: 60;
+
+  /* movimento semantico (duracoes, curvas e deslocamento de toque) */
+  --motion-fast: 140ms;
+  --motion-base: 220ms;
+  --motion-slow: 320ms;
+  --motion-press-y: 1px;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
 }

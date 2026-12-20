@@ -43,7 +43,7 @@
 
 a.list-row,
 button.list-row {
-  transition: background-color 140ms ease, transform 140ms ease;
+  transition: background-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
 }
 
 a.list-row:hover,
@@ -89,12 +89,13 @@ button.list-row:active {
 .list-row__chevron {
   color: var(--text-faint);
   flex-shrink: 0;
-  transition: color 140ms ease;
+  transition: transform var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
 }
 
 a.list-row:hover .list-row__chevron,
 button.list-row:hover .list-row__chevron {
   color: var(--text-secondary);
+  transform: translateX(var(--space-1));
 }
 
 .list-row__actions {
@@ -113,6 +114,11 @@ button.list-row:hover .list-row__chevron {
 
   a.list-row:active,
   button.list-row:active {
+    transform: none;
+  }
+
+  a.list-row:hover .list-row__chevron,
+  button.list-row:hover .list-row__chevron {
     transform: none;
   }
 }

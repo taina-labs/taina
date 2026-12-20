@@ -31,10 +31,10 @@
   width: 100%;
   text-align: left;
   pointer-events: auto;
-  animation: flash-in 220ms ease-out;
+  animation: flash-in var(--motion-base) var(--ease-out);
   transition:
-    opacity 180ms ease,
-    transform 180ms ease;
+    opacity var(--motion-fast) var(--ease-in),
+    transform var(--motion-fast) var(--ease-in);
 }
 
 .flash--info {
@@ -90,6 +90,7 @@
   flex-shrink: 0;
   color: var(--text-muted);
   border-radius: var(--radius-md);
+  transition: color var(--motion-fast) var(--ease-standard);
 }
 
 .flash__dismiss:hover {
@@ -98,7 +99,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .flash,
-  .flash--leaving {
+  .flash--leaving,
+  .flash__dismiss {
     animation: none;
     transition: none;
   }

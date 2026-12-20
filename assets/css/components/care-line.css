@@ -11,7 +11,7 @@
   background: var(--surface-raised);
   border: var(--border-hairline) solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  transition: border-color 120ms ease, background-color 120ms ease;
+  transition: border-color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
 }
 
 /* quadradinho do ícone no acento do Maracá (pedidos) */
@@ -50,8 +50,16 @@
   background: var(--surface-high);
 }
 
+.care-line:active {
+  transform: translateY(var(--motion-press-y));
+}
+
 @media (prefers-reduced-motion: reduce) {
   .care-line {
     transition: none;
+  }
+
+  .care-line:active {
+    transform: none;
   }
 }

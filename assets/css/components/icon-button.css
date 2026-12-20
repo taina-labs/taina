@@ -9,7 +9,7 @@
   height: var(--size-touch);
   border-radius: var(--radius-md);
   color: var(--text-secondary);
-  transition: background-color 120ms ease, color 120ms ease;
+  transition: background-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
 }
 
 .icon-button:hover {
