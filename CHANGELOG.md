@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.1](https://github.com/taina-labs/taina/compare/v0.16.0...v0.16.1) (2026-12-20)
+
+
+### Miscellaneous Chores
+
+* silence phoenix socket connect log ([9abfb01](https://github.com/taina-labs/taina/commit/9abfb01547c4e5dcbcbdc8b4367a3196ee29437a))
+
 ## [0.16.0](https://github.com/taina-labs/taina/compare/v0.15.0...v0.16.0) (2026-12-20)
 
 
