@@ -1,33 +1,57 @@
-# Estado atual
+# Estado e roadmap
 
-O Tainá está na versão **0.8.0**, publicada em 11 de novembro de 2026. O próximo marco é o 1.0.0, com um recorte de captura, armazenamento e recuperação de arquivos e fotos. Não há uma data prometida para esse marco.
+O Tainá está na versão **0.16.0** e continua em **alfa**. O próximo marco é o 1.0.0, dedicado ao Cofre web. Não há uma data prometida.
 
-## O que o 1.0.0 precisa fechar
+<div class="hero__badges" aria-label="Situação resumida">
+  <span class="badge badge--brand">Versão 0.16.0</span>
+  <span class="badge">Cofre web em desenvolvimento</span>
+  <span class="badge">Pilotos ainda não verificados</span>
+</div>
 
-- Tornar a zona e a publicação de arquivos mais claras na galeria web e depois do envio.
-- Adicionar seleção manual de fotos e captura pela câmera no aplicativo.
-- Implementar o espelho unidirecional do rolo de câmera para a casa. Esse recurso ainda não está implementado.
-- Implementar um backup cifrado fora da caixa, incremental e restaurável, com kits de recuperação equivalentes. Esse recurso ainda não está implementado.
-- Testar a geração de miniaturas JPEG e HEIC no container publicado.
+## Como ler este estado
 
-E2E, sincronização nos dois sentidos e propagação de exclusões não fazem parte deste marco.
+**Implementado** significa que o recurso existe no código. **Verificado** indica um ensaio com ambiente e resultado registrados. **Validado em uso** exige observação com pessoas ou comunidades. Uma etapa não substitui a seguinte.
+
+## O que o Cofre web já implementa
+
+- Contas, convites por link e QR, recuperação de acesso, dispositivos e papéis de morador e zelador.
+- Arquivos e pastas na casa ou na praça, envio, download, prévias, cotas, lixeira e restauração.
+- Galeria com miniaturas, linha do tempo, filtros de visibilidade e ações de publicação.
+- Pedidos e concessões de acesso, Mural e Saúde da comunidade.
+- Backups locais, agendamento e retenção configuráveis, além de restauração fria pelo fluxo de deploy.
+
+O código também contém uma API e um aplicativo Flutter. Eles não fazem parte do produto web entregue pelo 1.0.0.
 
 ## O que foi verificado
 
-Instalação e restauração local passaram em teste técnico numa máquina virtual. Isso ainda não prova o uso numa comunidade real, nem a instalação por uma pessoa não técnica ou o funcionamento num Raspberry Pi 5. Atualização e retorno à versão anterior não foram verificados; o backup externo cifrado não foi implementado.
+As evidências abaixo vêm do ensaio público mais recente e não cobrem automaticamente todas as mudanças posteriores. Instalação e restauração em uma máquina virtual não comprovam uso comunitário, instalação por uma pessoa não técnica ou desempenho num Raspberry Pi 5.
 
-| Área | Situação registrada |
-| --- | --- |
-| Instalação em VM | Passou com uma pessoa técnica em pouco menos de 20 minutos, incluindo Docker e acesso pela rede privada, sem TLS ou Tailscale. |
-| Instalação por pessoa não técnica | Pendente. |
-| Recursos limitados da VM | Funcionou bem em avaliação qualitativa. Não é benchmark formal nem certificação de Raspberry Pi 5. |
-| Backup e restauração locais | Passaram em ensaio técnico. O exercício por pessoa não técnica ainda está pendente. |
-| Atualização e retorno à versão anterior | Não verificados. |
-| Aplicativo | Os fluxos principais estão no código. Validar em simulador iOS e emulador Android continua pendente. |
-| Backup externo cifrado | Não implementado. |
-| Raspberry Pi 5 | Ainda não foi comprado; não há resultado medido nesse equipamento. |
-| Pilotos em comunidades | Não verificados. |
+| Prova | Situação registrada | O que ainda falta |
+| --- | --- | --- |
+| Instalação em VM | Passou com uma pessoa técnica em pouco menos de 20 minutos, sem TLS ou Tailscale. | Observar pessoas não técnicas seguindo somente o guia atualizado. |
+| Recursos limitados | A VM restrita funcionou bem em avaliação qualitativa. Não é benchmark. | Manter resultados reproduzíveis e medir os cenários previstos. |
+| Backup e restauração locais | Passaram em ensaio técnico. | Ensaio por pessoa não técnica, incluindo restauração fria. |
+| Atualização e retorno à versão anterior | Não verificados. | Ensaiar atualização, integridade dos dados e retorno. |
+| Miniaturas JPEG e HEIC | A comprovação no container publicado continua pendente. | Testar a geração real na versão empacotada. |
+| Raspberry Pi 5 | Nenhum resultado medido; o equipamento ainda não foi comprado. | Executar os cenários quando o hardware estiver disponível. |
+| Pilotos em comunidades | Não verificados. | Validar com duas ou três comunidades, uma usando semanalmente. |
 
-O [ensaio em VM](/guias/ensaio-mvp-vm-macos/) registra os resultados e as lacunas. A [documentação completa do roadmap](/estado/roadmap/) detalha o que entra no 1.0.0 e o que está fora dele.
+O [ensaio em VM](/guias/ensaio-mvp-vm-macos/) registra os resultados disponíveis. O [roadmap canônico](/estado/roadmap/) contém o recorte completo e suas datas de revisão.
 
-Veja também o [resumo das mudanças recentes](/evolucao/).
+## Para fechar o 1.0.0
+
+O trabalho principal é terminar a comprovação dos fluxos web e tornar instalação, recuperação e publicação compreensíveis para pessoas não técnicas. Melhorias recentes na galeria e nos uploads precisam ser consideradas numa nova rodada de verificação, não tratadas retroativamente como validação em campo.
+
+## Direção para o 1.1.0
+
+1. Aplicativo para iOS e Android, incluindo espelho unidirecional do rolo da câmera para a casa.
+2. Backup cifrado fora da caixa, kits de recuperação e um fluxo guiado para restaurar uma instalação perdida.
+3. Interface local para consultar métricas do sistema.
+
+Essas frentes são planejamento, não disponibilidade atual nem compromisso de data.
+
+## Fora do escopo atual
+
+Criptografia de ponta a ponta, sincronização bidirecional, propagação de exclusões, chat e governança por assembleia não fazem parte do 1.0.0. Busca, compartilhamento por link, federação e outras ideias dependem de aprendizado com os pilotos e de capacidade de manutenção.
+
+Acompanhe as [mudanças por versão](/evolucao/) e saiba [quem mantém e como participar](/transparencia/).

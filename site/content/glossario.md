@@ -24,7 +24,7 @@
 
 **Backup local:** cópia dos dados feita pelo Tainá e guardada num disco ou lugar que a caixa consegue acessar. Uma cópia no mesmo aparelho não protege contra a perda do aparelho.
 
-**Backup fora da caixa:** cópia guardada em outro lugar. A versão cifrada e guiada ainda está planejada para o 1.0.0 e não está implementada.
+**Backup fora da caixa:** cópia guardada em outro lugar. A versão cifrada e guiada é uma direção para o 1.1.0 e ainda não está disponível.
 
 **Criptografia de ponta a ponta, ou E2E:** forma de cifrar dados para que apenas as pessoas com as chaves corretas consigam ler. O Tainá não oferece E2E e isso não faz parte do escopo atual.
 

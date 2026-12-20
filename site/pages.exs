@@ -2,9 +2,9 @@
   %{
     source: "content/inicio.md",
     url: "/",
-    title: "O cofre de arquivos e fotos da comunidade",
+    title: "A nuvem privada da sua comunidade",
     description:
-      "Conheça o estado atual do Tainá, o recorte do 1.0.0 e os limites do cofre da comunidade.",
+      "Conheça a nuvem privada do Tainá, o Cofre web disponível hoje e os próximos passos do projeto.",
     section: "Inicio"
   },
   %{
@@ -12,29 +12,29 @@
     url: "/demonstracao/",
     title: "Como funciona o Tainá",
     description:
-      "Roteiro textual dos fluxos da versão web 0.8.0, com o estado de implementação e validação.",
+      "Veja como entrar por convite, guardar e compartilhar arquivos e acompanhar a caixa da comunidade.",
     section: "Demonstracao"
   },
   %{
     source: "content/comecar.md",
     url: "/guias/comecar/",
     title: "Começar a usar o Tainá",
-    description: "Passos práticos para usar a versão web 0.8.0 do Tainá com uma comunidade.",
+    description: "Passos práticos para começar a usar o Cofre web do Tainá numa comunidade.",
     section: "Guias"
   },
   %{
     source: "content/guias.md",
     url: "/guias/",
     title: "Guias para usar e cuidar da caixa",
-    description: "Encontre documentação para moradores e para quem cuida da caixa do Tainá.",
+    description: "Caminhos para moradores, para quem avalia ou cuida de uma caixa e para contribuidores.",
     section: "Guias"
   },
   %{
     source: "content/estado.md",
     url: "/estado/",
-    title: "Estado atual do Tainá",
+    title: "Estado e roadmap do Tainá",
     description:
-      "Versão atual, trabalho previsto para o 1.0.0 e evidências de validação disponíveis.",
+      "Versão atual, evidências de validação, escopo do 1.0.0 e direção para o 1.1.0.",
     section: "Estado"
   },
   %{
@@ -55,9 +55,9 @@
   %{
     source: "content/transparencia.md",
     url: "/transparencia/",
-    title: "Transparência do projeto",
-    description: "Quem mantém o Tainá, como participar e onde encontrar código e documentação.",
-    section: "Transparencia"
+    title: "O projeto Tainá",
+    description: "Quem mantém o Tainá, como o projeto é feito e onde encontrar código e documentação.",
+    section: "Projeto"
   },
   %{
     source: "content/glossario.md",

@@ -8,6 +8,9 @@ Os textos editoriais ficam em `content/`. Os documentos canônicos continuam no
 repositório [Tekoá](https://github.com/taina-labs/tekoa) e são convertidos
 durante o build. Não duplique guias em HTML dentro deste diretório.
 
+As orientações para substituir os espaços reservados da demonstração por
+capturas reais ficam em `media/capturas/README.md`.
+
 ## Rodar localmente
 
 Na raiz do repositório, com Elixir instalado e o Tekoá disponível localmente:

@@ -1,39 +1,54 @@
-# Guias
+# Guias para cada momento
 
-Esta seção reúne instruções práticas para usar o Tainá e cuidar da caixa. A [Biblioteca](/biblioteca/) guarda decisões do projeto, documentação técnica e arquivos históricos. Os documentos canônicos vêm do repositório Tekoá; um aviso aparece nas páginas cuja fonte precisa de revisão.
+Encontre instruções para participar de uma comunidade, cuidar de uma caixa ou contribuir com o projeto. Documentos técnicos e históricos ficam na [Biblioteca](/biblioteca/).
 
-## Para moradores
+## Já participo de uma comunidade
 
-O [guia Começar a usar o Tainá](/guias/comecar/) explica os passos básicos da versão web 0.8.0. O [roteiro Como funciona](/demonstracao/) apresenta os fluxos em mais detalhe. O [glossário](/glossario/) explica os termos usados no portal.
+<div class="card-grid card-grid--2 portal-cards">
+  <a class="feature-card portal-card" href="/guias/comecar/">
+    <span class="feature-card__tag">Primeiros passos</span>
+    <h3 class="feature-card__title">Começar a usar o Tainá</h3>
+    <p class="feature-card__body">Aceite um convite, envie e baixe arquivos, publique na praça e peça acesso.</p>
+  </a>
+  <a class="feature-card portal-card" href="/demonstracao/">
+    <span class="feature-card__tag">Visão geral</span>
+    <h3 class="feature-card__title">Como funciona</h3>
+    <p class="feature-card__body">Veja as três jornadas principais do Cofre web.</p>
+  </a>
+</div>
 
-## Para quem cuida da caixa
+O acesso acontece no endereço da caixa da sua comunidade. Se o convite não funcionar ou você não conseguir entrar, fale com quem enviou o convite ou com a pessoa zeladora. Este site não tem acesso à sua conta.
 
-### Instalação
+Consulte o [glossário](/glossario/) para entender as palavras usadas na interface.
 
-O guia de instalação está sendo reconciliado com o deploy atual, que usa Compose. A fonte do guia ainda contém instruções antigas para outra forma de instalação. Se você não tem experiência técnica, não siga os comandos antigos como receita. Aguarde a revisão do documento e confira o aviso na página gerada antes de qualquer operação.
+## Quero avaliar ou cuidar de uma caixa
 
-Ainda não há um guia de reinstalação atualizado. Não apague volumes, pastas ou dados para tentar reinstalar sem uma cópia verificada e ajuda de alguém com experiência.
+O Tainá exige um computador para rodar continuamente, armazenamento, acesso à rede e alguém responsável por atualizações e cópias de segurança. Cada instalação atende uma comunidade.
 
-Quer avaliar o Tainá para sua comunidade? Escreva para [zoey.spessanha@zeetech.io](mailto:zoey.spessanha@zeetech.io) e conte como vocês guardam arquivos hoje.
+**A instalação e a operação ainda precisam ser validadas por pessoas não técnicas.** Se você quer avaliar o projeto para uma comunidade, escreva para [zoey.spessanha@zeetech.io](mailto:zoey.spessanha@zeetech.io) e conte como vocês guardam arquivos hoje.
 
-- [Guia de instalação](/guias/instalacao/)
-- [Guia de hardware](/guias/compras-hardware/)
+A [referência técnica atual de deploy](https://github.com/taina-labs/taina/blob/main/deploy/README.md) descreve o fluxo Compose no repositório do código. Ela é voltada a quem já tem experiência com Docker e administração de sistemas.
 
-O guia de hardware contém preços e recomendações antigos. Use-o apenas como referência inicial e confirme informações atuais antes de comprar qualquer equipamento.
+Não apague volumes, pastas ou dados para tentar reinstalar sem uma cópia verificada e ajuda experiente. Uma cópia no mesmo disco não protege contra a perda do aparelho.
 
-### Acesso e recuperação
+### Documentos operacionais em revisão
 
-- [Acesso remoto](/guias/acesso-remoto/): opções para acessar a caixa fora da rede local. O uso de um serviço de terceiros, como Tailscale, pode expor metadados de conexão.
-- [Backup e restauração](/guias/runbook-backup-restore/): o documento ainda descreve o fluxo anterior baseado na CLI Oka. A cópia local existe, mas não siga os comandos antigos até a documentação ser reconciliada. A restauração substitui os dados atuais.
-- [Recuperação de senha](/guias/runbook-senha/): procedimento para recuperar o acesso à conta.
+Os textos abaixo continuam públicos para consulta e correção, mas contêm instruções antigas. **Não os use como receita de instalação ou recuperação até que os avisos sejam resolvidos.**
 
-Não trate uma cópia no mesmo disco da caixa como recuperação contra perda do aparelho. O backup externo cifrado do 1.0.0 ainda não está implementado.
+- [Instalação](/guias/instalacao/): precisa ser reconciliado com o deploy Compose atual.
+- [Acesso remoto](/guias/acesso-remoto/): contém referências à CLI antiga e ao antigo PWA.
+- [Hardware](/guias/compras-hardware/): preços, comandos e recomendações precisam ser revistos; não há medição no Raspberry Pi 5.
+- [Backup e restauração](/guias/runbook-backup-restore/): contém comandos antigos; a restauração substitui os dados atuais.
+- [Recuperação de senha](/guias/runbook-senha/): precisa ser conferido contra o adaptador de deploy atual.
 
-### Ensaios e participação
+O [ensaio do MVP em VM](/guias/ensaio-mvp-vm-macos/) registra evidências e pendências de validação. O [estado do projeto](/estado/) resume o que esses resultados significam.
 
-- [Ensaio do MVP em VM](/guias/ensaio-mvp-vm-macos/): resultados e itens de validação pendentes. Uma VM não certifica o desempenho de um Raspberry Pi.
-- [Guia de contribuição](/biblioteca/contribuir/): como propor uma mudança.
-- [Código de conduta](/biblioteca/codigo-de-conduta/): acordos para colaboração.
-- [Guia de contribuição com GitHub](/biblioteca/contribuir-no-github/): uma opção para quem prefere colaborar pelo GitHub.
+## Quero contribuir
 
-As instruções de operação são voltadas a quem cuida da máquina. Se você não sabe se uma ação apaga ou substitui dados, pare e peça ajuda antes de executá-la.
+- [Código do Tainá no GitHub](https://github.com/taina-labs/taina): aplicação web, API, aplicativo e deploy.
+- [Arquitetura atual](/biblioteca/arquitetura-atual/): decisões vigentes e fronteiras técnicas.
+- [Roadmap](/estado/roadmap/): escopo atual, próximos marcos e ideias sem compromisso.
+- [Guia de contribuição](/biblioteca/contribuir/) e [código de conduta](/biblioteca/codigo-de-conduta/).
+- [Como contribuir pelo GitHub](/biblioteca/contribuir-no-github/), com uma animação dos passos.
+
+Não é necessário programar nem ter conta no GitHub. Revisar um guia, apontar uma divergência ou participar de um teste também ajuda. Veja [quem mantém o projeto e outros canais](/transparencia/).

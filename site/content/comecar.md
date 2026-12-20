@@ -1,10 +1,10 @@
 # Começar a usar o Tainá
 
-Este guia explica tarefas básicas na versão web 0.8.0. Ele não ensina a instalar a caixa. Para usar o Tainá, sua comunidade precisa ter uma caixa ativa e alguém precisa enviar um convite para você.
+Este guia explica tarefas básicas da versão web 0.16.0. Ele não ensina a instalar a caixa. Para usar o Tainá, sua comunidade precisa ter uma caixa ativa e alguém precisa enviar um convite para você. O acesso acontece no endereço da sua comunidade, não neste site.
 
 ## Aceitar um convite e entrar
 
-1. Se ainda não tem um link, peça a uma pessoa da comunidade para abrir **Moradores > Convidar** e criar um convite.
+1. Se ainda não tem um link, peça à pessoa zeladora para abrir **Moradores > Convidar** e criar um convite.
 2. Confirme com quem enviou o convite que o link e o nome da comunidade estão corretos.
 3. Abra o link recebido e siga as instruções na tela para criar sua conta.
 4. Use o nome de usuário e a senha da conta para entrar na caixa da sua comunidade. O Tainá não usa e-mail para entrar.
@@ -35,6 +35,4 @@ Se outra pessoa guardou o arquivo na casa dela, use a ação **Pedir acesso**. A
 
 Converse com a pessoa zeladora da sua comunidade. A recuperação de senha exige acesso à caixa. O [guia de recuperação de senha](/guias/runbook-senha/) é voltado a quem cuida dela; não execute comandos sem ajuda.
 
-## Limites importantes
-
-Os arquivos guardados na caixa não são cifrados no disco local. Quem tem acesso root à máquina pode lê-los. Criptografia de ponta a ponta não está disponível nem faz parte do escopo atual. Leia mais em [Privacidade e limites](/privacidade/).
+Para entender casa, praça, zeladoria e os limites de privacidade, consulte o [glossário](/glossario/) e a página de [privacidade](/privacidade/).

@@ -17,7 +17,7 @@
   <meta property="og:image" content="https://taina.dev.br/og.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Tainá: o cofre de arquivos e fotos de uma comunidade." />
+  <meta property="og:image:alt" content="Tainá: a nuvem privada de uma comunidade." />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="<%= @page_title %>" />
   <meta name="twitter:description" content="<%= @description %>" />
@@ -47,8 +47,9 @@
         <a class="site-nav__link" href="/" <%= if @current_path == "/", do: ~s(aria-current="page") %>>Início</a>
         <a class="site-nav__link" href="/demonstracao/" <%= if @current_path == "/demonstracao/", do: ~s(aria-current="page") %>>Como funciona</a>
         <a class="site-nav__link" href="/guias/" <%= if @current_path == "/guias/" or String.starts_with?(@current_path, "/guias/"), do: ~s(aria-current="page") %>>Guias</a>
-        <a class="site-nav__link" href="/estado/" <%= if @current_path == "/estado/" or @current_path == "/evolucao/" or String.starts_with?(@current_path, "/estado/"), do: ~s(aria-current="page") %>>Estado</a>
-        <a class="site-nav__link" href="/biblioteca/" <%= if @current_path == "/biblioteca/" or String.starts_with?(@current_path, "/biblioteca/"), do: ~s(aria-current="page") %>>Biblioteca</a>
+        <a class="site-nav__link" href="/estado/" <%= if @current_path == "/estado/" or @current_path == "/evolucao/" or String.starts_with?(@current_path, "/estado/"), do: ~s(aria-current="page") %>>Estado e roadmap</a>
+        <a class="site-nav__link" href="/transparencia/" <%= if @current_path == "/transparencia/", do: ~s(aria-current="page") %>>Projeto</a>
+        <a class="site-nav__link" href="https://github.com/taina-labs/taina">GitHub</a>
       </nav>
       <details class="site-menu">
         <summary class="site-menu__trigger">Menu</summary>
@@ -56,8 +57,9 @@
           <a class="site-nav__link" href="/" <%= if @current_path == "/", do: ~s(aria-current="page") %>>Início</a>
           <a class="site-nav__link" href="/demonstracao/" <%= if @current_path == "/demonstracao/", do: ~s(aria-current="page") %>>Como funciona</a>
           <a class="site-nav__link" href="/guias/" <%= if @current_path == "/guias/" or String.starts_with?(@current_path, "/guias/"), do: ~s(aria-current="page") %>>Guias</a>
-          <a class="site-nav__link" href="/estado/" <%= if @current_path == "/estado/" or @current_path == "/evolucao/" or String.starts_with?(@current_path, "/estado/"), do: ~s(aria-current="page") %>>Estado</a>
-          <a class="site-nav__link" href="/biblioteca/" <%= if @current_path == "/biblioteca/" or String.starts_with?(@current_path, "/biblioteca/"), do: ~s(aria-current="page") %>>Biblioteca</a>
+          <a class="site-nav__link" href="/estado/" <%= if @current_path == "/estado/" or @current_path == "/evolucao/" or String.starts_with?(@current_path, "/estado/"), do: ~s(aria-current="page") %>>Estado e roadmap</a>
+          <a class="site-nav__link" href="/transparencia/" <%= if @current_path == "/transparencia/", do: ~s(aria-current="page") %>>Projeto</a>
+          <a class="site-nav__link" href="https://github.com/taina-labs/taina">GitHub</a>
         </nav>
       </details>
     </div>
@@ -109,13 +111,13 @@
             </svg>
             <span class="brand__name">Tainá</span>
           </a>
-          <p>Arquivos e fotos guardados por uma comunidade, numa caixa que ela escolhe e cuida.</p>
+          <p>A nuvem privada de uma comunidade, numa caixa que ela escolhe e cuida.</p>
         </div>
         <nav class="site-footer__col" aria-label="Estado e evolução">
           <h2>Estado e evolução</h2>
           <ul>
             <li><a href="/estado/">Estado atual</a></li>
-            <li><a href="/estado/roadmap/">Roadmap do 1.0.0</a></li>
+            <li><a href="/estado/roadmap/">Roadmap completo</a></li>
             <li><a href="/evolucao/">Evolução</a></li>
           </ul>
         </nav>
@@ -126,8 +128,9 @@
             <li><a href="/guias/">Guias</a></li>
             <li><a href="/biblioteca/">Biblioteca</a></li>
             <li><a href="/privacidade/">Privacidade</a></li>
-            <li><a href="/transparencia/">Transparência</a></li>
+            <li><a href="/transparencia/">Projeto e transparência</a></li>
             <li><a href="/glossario/">Glossário</a></li>
+            <li><a href="https://github.com/taina-labs/taina">Código no GitHub</a></li>
           </ul>
         </nav>
       </div>

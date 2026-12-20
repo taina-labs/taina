@@ -1185,6 +1185,28 @@
   margin-top: 0;
 }
 
+/* ---------- demonstrações em vídeo ---------- */
+
+.capture-demo {
+  margin-block: var(--space-6);
+}
+
+.capture-demo__video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: var(--border-hairline) solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-deep);
+  object-fit: contain;
+}
+
+.capture-demo figcaption {
+  margin-top: var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}
+
 .portal-card:hover {
   border-color: var(--border-strong);
   background: var(--surface-raised);

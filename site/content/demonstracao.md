@@ -1,57 +1,59 @@
 # Como funciona
 
-Este roteiro acompanha a versão web do Tainá 0.8.0 e explica seus fluxos mais comuns. O site não oferece uma caixa pública para teste. O texto separa o que existe no código do que ainda precisa de validação.
+O Tainá reúne arquivos, fotos e pessoas numa caixa da comunidade. A versão atual é a **0.16.0**, ainda em alfa. Os fluxos abaixo existem no Cofre web; a validação com comunidades continua pendente.
 
-Para usar a versão web passo a passo, consulte [Começar a usar o Tainá](/guias/comecar/).
+> Não há uma caixa pública para teste nem um login central neste site. Quem participa acessa o endereço da própria comunidade depois de receber um convite.
 
-> **Estado:** os fluxos da versão web existem no código. A validação com pessoas de uma comunidade ainda está pendente.
+## 1. Entrar e guardar o primeiro arquivo
 
-## 1. Chegar por convite
+A pessoa zeladora cria um convite. Você abre o link, cria sua conta e passa a acessar aquela caixa pelo navegador. Não é necessário usar e-mail.
 
-Uma pessoa zeladora cria um convite. A pessoa convidada abre o link e cria sua conta na comunidade. O sistema não usa e-mail. Cada caixa atende uma comunidade.
+Em **Documentos**, envie um arquivo ou crie pastas. Conteúdos novos começam na sua **casa**, privados por padrão. Você pode abrir uma prévia disponível ou baixar uma cópia no aparelho.
 
-**Estado:** os convites existem na versão web. O [guia de uso](/guias/comecar/) explica como aceitar um convite.
+<figure class="capture-demo">
+  <video class="capture-demo__video" controls playsinline preload="metadata" aria-label="Convite da comunidade e primeiro arquivo guardado na casa">
+    <source src="/media/capturas/01-convite-e-casa.webm" type="video/webm">
+    Seu navegador não consegue reproduzir este vídeo. <a href="/media/capturas/01-convite-e-casa.webm">Baixar a demonstração</a>.
+  </video>
+  <figcaption>Aceitar o convite, entrar e enviar o primeiro arquivo.</figcaption>
+</figure>
 
-## 2. Guardar um arquivo na casa
+[Ver o passo a passo para moradores](/guias/comecar/).
 
-O morador envia um arquivo para sua casa. Novos arquivos começam privados. A pessoa pode navegar por pastas, ver uma prévia disponível e baixar o arquivo.
+## 2. Compartilhar com a comunidade
 
-**Estado:** envio, pastas e prévias fazem parte da versão web. As permissões são regras do programa; os arquivos no disco local não são cifrados. Leia sobre [privacidade](/privacidade/).
+A **praça** é o espaço comum. Publicar um arquivo ali permite que todos os moradores o leiam. A publicação é uma escolha explícita e pode ser desfeita.
 
-## 3. Publicar na praça
+Para abrir um arquivo na casa de outra pessoa, envie um pedido. A pessoa dona decide se concede acesso. Quem cuida da caixa não recebe um atalho de leitura pelo programa.
 
-Uma pessoa escolhe publicar um arquivo na praça. Todos os moradores podem ler o que está nessa zona. A publicação é explícita e pode ser desfeita.
+A galeria apresenta fotos e vídeos guardados no Cofre, com filtros para distinguir o que está na casa e o que foi publicado na praça.
 
-**Estado:** casa e praça existem. Tornar a zona, os filtros e a publicação mais claros na galeria e depois do envio ainda faz parte do trabalho do 1.0.0. O [roadmap](/estado/roadmap/) descreve esse item.
+<figure class="capture-demo">
+  <video class="capture-demo__video" controls playsinline preload="metadata" aria-label="Foto publicada da casa para a praça, com a visibilidade indicada">
+    <source src="/media/capturas/02-publicar-na-praca.webm" type="video/webm">
+    Seu navegador não consegue reproduzir este vídeo. <a href="/media/capturas/02-publicar-na-praca.webm">Baixar a demonstração</a>.
+  </video>
+  <figcaption>Escolher uma foto, publicar na praça e reconhecer sua visibilidade.</figcaption>
+</figure>
 
-## 4. Ver a galeria
+Casa e praça são regras de acesso do programa, não criptografia. Consulte [Privacidade e limites](/privacidade/).
 
-A galeria reúne fotos da comunidade com miniaturas, uma linha do tempo e um visualizador. Ela é uma forma de ver as fotos guardadas, não uma cópia independente dos arquivos.
+## 3. Acompanhar e recuperar a caixa
 
-**Estado:** a galeria web existe. Testes de miniaturas JPEG e HEIC no container publicado ainda fazem parte do escopo do 1.0.0. Consulte o [roadmap](/estado/roadmap/).
+O **Mural** registra ações como convites, publicações e concessões de acesso. A tela **Saúde da comunidade** mostra informações sobre o funcionamento e o espaço da caixa. Esses dados permanecem na instalação, sem envio a um serviço central do Tainá.
 
-## 5. Pedir acesso
+A pessoa zeladora também pode criar backups locais. Uma cópia precisa ficar em outro disco ou lugar para sobreviver à perda da caixa. Backup e restauração passaram por um ensaio técnico; o exercício conduzido por uma pessoa não técnica ainda é uma pendência do 1.0.0.
 
-Para abrir um arquivo na casa de outra pessoa, um morador pede acesso. A pessoa dona da casa decide se concede. O zelador não recebe uma permissão especial de leitura.
+<figure class="capture-demo">
+  <video class="capture-demo__video" controls playsinline preload="metadata" aria-label="Mural e Saúde da comunidade mostrando atividades e a situação dos backups">
+    <source src="/media/capturas/03-mural-e-saude.webm" type="video/webm">
+    Seu navegador não consegue reproduzir este vídeo. <a href="/media/capturas/03-mural-e-saude.webm">Baixar a demonstração</a>.
+  </video>
+  <figcaption>Consultar o Mural, a Saúde da comunidade e a situação dos backups.</figcaption>
+</figure>
 
-**Estado:** pedidos e concessões de acesso existem na versão web. A autorização não cifra os arquivos contra quem tem acesso root à caixa. Consulte os [limites de privacidade](/privacidade/).
+Veja [o que foi verificado e o que falta](/estado/). Para operar uma caixa, consulte os [guias e avisos de revisão](/guias/).
 
-## 6. Conferir a saúde da comunidade
+## O que vem depois
 
-A tela Saúde da comunidade apresenta informações sobre o estado da caixa. O mural registra ações para que as pessoas possam acompanhar o que aconteceu.
-
-**Estado:** essas telas existem no código. Elas não substituem testes de disponibilidade ou validação com uma comunidade. O [estado atual](/estado/) separa o que foi testado do que falta testar.
-
-## 7. Guardar uma cópia local
-
-O zelador pode criar um backup local e restaurá-lo. A cópia precisa ficar em outro disco ou lugar para sobreviver à perda da caixa.
-
-**Estado:** backup e restauração locais passaram por teste técnico. Um ensaio conduzido por pessoa não técnica continua pendente. Veja o [runbook de backup e restauração](/guias/runbook-backup-restore/).
-
-## Aplicativo para iOS e Android
-
-O aplicativo Flutter está no repositório e cobre telas e fluxos principais da API. O site não oferece um pacote do aplicativo para baixar. Antes de recomendar seu uso por uma comunidade, é preciso concluir a validação em simulador iOS e emulador Android. A seleção manual de fotos, a câmera e o espelho unidirecional do rolo fazem parte do 1.0.0. O espelho ainda não está pronto.
-
-## Registro visual pendente
-
-Ainda não há capturas de tela nem vídeos do produto publicados aqui. Vamos incluir imagens capturadas da versão liberada do produto, cada uma com sua descrição em texto. Este roteiro não usa imagens simuladas.
+O **1.0.0** fecha e valida o Cofre web. O aplicativo para iOS e Android, o espelho unidirecional do rolo da câmera para a casa e o backup cifrado fora da caixa são direções do **1.1.0**, sem data prometida. Não são recursos disponíveis hoje.

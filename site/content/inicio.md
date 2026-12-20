@@ -1,60 +1,93 @@
-# Arquivos e fotos guardados pela comunidade
+# A nuvem privada da sua comunidade
 
-O Tainá é um programa para uma comunidade guardar arquivos e fotos numa caixa que ela escolhe e cuida. A versão atual é **0.8.0**, publicada em 11 de novembro de 2026. O projeto ainda está em alfa. Este portal reúne guias, estado e um roteiro dos fluxos web.
+O Tainá é uma nuvem privada numa caixa escolhida e cuidada pela própria comunidade. Hoje, seu Cofre web organiza arquivos e fotos em espaços pessoais e comuns. O projeto está em alfa.
 
 <div class="hero__actions">
-  <a class="btn btn--primary" href="/demonstracao/">Conhecer como funciona</a>
-  <a class="btn btn--secondary" href="/estado/">Acompanhar o 1.0.0</a>
+  <a class="btn btn--primary" href="/demonstracao/">Conhecer o Tainá</a>
+  <a class="btn btn--secondary" href="/guias/comecar/">Recebi um convite</a>
 </div>
 
-Já recebeu um convite? [Comece a usar o Tainá](/guias/comecar/).
+<div class="hero__badges" aria-label="Resumo do projeto">
+  <span class="badge badge--brand">Versão 0.16.0</span>
+  <span class="badge">Código aberto</span>
+  <span class="badge">Uma comunidade por caixa</span>
+</div>
+
+## Uma caixa, não uma nuvem central
+
+Celulares e computadores acessam o Tainá pelo navegador. A caixa pode ser um computador num espaço comum ou um servidor alugado. Cada instalação atende uma comunidade e tem suas próprias contas.
+
+Este site apresenta o projeto. Para entrar no Tainá, use o endereço da caixa da sua comunidade.
 
 ## O que existe hoje
 
-A versão web permite convidar moradores, guardar arquivos e fotos, separar conteúdos entre casa e praça, e ver a galeria, o mural e a saúde da comunidade. Há backup local com restauração. A versão web é a interface que pode ser apresentada hoje. O site não oferece um pacote do aplicativo para baixar. Antes de recomendar o aplicativo para uso por uma comunidade, é preciso concluir a validação em simulador iOS e emulador Android.
-
-O Tainá roda numa caixa da comunidade ou num servidor alugado. Cada caixa atende uma comunidade só. Quem cuida da caixa é o zelador ou a zeladora; esse papel não dá acesso automático à casa de outra pessoa.
-
-## O que o 1.0.0 pretende fechar
-
-O recorte é capturar, guardar e recuperar arquivos e fotos:
-
-- Selecionar fotos no aplicativo e usar a câmera.
-- Espelhar o rolo de câmera do celular em uma direção, sempre para a casa. O espelho ainda não está implementado.
-- Criar uma cópia cifrada fora da caixa, com kits de recuperação equivalentes. Esse backup externo também ainda não está implementado.
-- Deixar mais claras as zonas e publicações na galeria e comprovar miniaturas JPEG e HEIC na versão empacotada do programa.
-
-O backup local já existe e continua necessário. E2E, sincronização nos dois sentidos e propagação de exclusões não fazem parte deste escopo. Consulte o [estado e as evidências](/estado/) e o [roadmap completo](/estado/roadmap/).
+<div class="card-grid card-grid--2 portal-cards">
+  <div class="feature-card">
+    <span class="feature-card__tag">Guardar e organizar</span>
+    <h3 class="feature-card__title">Documentos</h3>
+    <p class="feature-card__body">Pastas, prévias, downloads, cotas, lixeira e recuperação.</p>
+  </div>
+  <div class="feature-card">
+    <span class="feature-card__tag">Rever memórias</span>
+    <h3 class="feature-card__title">Galeria</h3>
+    <p class="feature-card__body">Fotos e vídeos com miniaturas, linha do tempo e visualizador.</p>
+  </div>
+  <div class="feature-card">
+    <span class="feature-card__tag">Participar e autorizar</span>
+    <h3 class="feature-card__title">Moradores e acessos</h3>
+    <p class="feature-card__body">Convites, pedidos de acesso e publicação no espaço comum.</p>
+  </div>
+  <div class="feature-card">
+    <span class="feature-card__tag">Acompanhar e proteger</span>
+    <h3 class="feature-card__title">Mural, Saúde e backup</h3>
+    <p class="feature-card__body">Registro de ações, estado da caixa e cópias locais com restauração.</p>
+  </div>
+</div>
 
 ## Casa e praça
 
-Arquivos novos ficam na **casa**, espaço privado de quem os guardou. Só essa pessoa e quem ela autorizar podem abrir os arquivos pelo Tainá. A **praça** é o espaço comum: publicar ali significa que todos os moradores da comunidade podem ler. É possível tirar um arquivo da praça depois.
+Arquivos novos começam na **casa**, espaço pessoal e privado por padrão. Publicar na **praça** permite que todos os moradores leiam. Essa escolha pode ser desfeita.
 
-Essa separação é uma regra do programa, não criptografia. A pessoa que tem acesso de administrador ao sistema da caixa, chamada root, consegue ler os arquivos locais. A página de [privacidade](/privacidade/) explica esse limite.
+Quem cuida da máquina não ganha acesso automático à casa de outra pessoa pelo Tainá. Ainda assim, o programa não criptografa os arquivos locais: quem controla o sistema operacional da caixa pode lê-los. Entenda os [limites de privacidade](/privacidade/).
+
+## Onde o projeto está
+
+<div class="card-grid card-grid--3 portal-cards">
+  <div class="feature-card">
+    <span class="feature-card__tag">Agora</span>
+    <h3 class="feature-card__title">Cofre web em alfa</h3>
+    <p class="feature-card__body">Os principais fluxos existem, mas ainda não foram validados no uso comunitário.</p>
+  </div>
+  <div class="feature-card">
+    <span class="feature-card__tag">Próximo marco: 1.0.0</span>
+    <h3 class="feature-card__title">Validar o essencial</h3>
+    <p class="feature-card__body">Instalação, recuperação e uso por pessoas não técnicas e por comunidades reais.</p>
+  </div>
+  <div class="feature-card">
+    <span class="feature-card__tag">Direção seguinte: 1.1.0</span>
+    <h3 class="feature-card__title">Celular e cópia externa</h3>
+    <p class="feature-card__body">Aplicativo, espelho do rolo da câmera e backup cifrado fora da caixa, sem data prometida.</p>
+  </div>
+</div>
+
+Consulte o [estado e as evidências](/estado/).
 
 ## Por onde continuar
 
-<div class="card-grid card-grid--2 portal-cards">
-  <a class="feature-card portal-card" href="/demonstracao/">
-    <span class="feature-card__tag">Roteiro em texto</span>
-    <h2 class="feature-card__title">Como funciona</h2>
-    <p class="feature-card__body">Leia o roteiro dos principais fluxos da versão web.</p>
-  </a>
-  <a class="feature-card portal-card" href="/estado/">
-    <span class="feature-card__tag">Versão 0.8.0</span>
-    <h2 class="feature-card__title">Estado atual</h2>
-    <p class="feature-card__body">Veja o que passou por teste e o que continua pendente para o 1.0.0.</p>
+<div class="card-grid card-grid--3 portal-cards">
+  <a class="feature-card portal-card" href="/guias/comecar/">
+    <span class="feature-card__tag">Já participo</span>
+    <h3 class="feature-card__title">Começar a usar</h3>
+    <p class="feature-card__body">Aceite um convite, guarde um arquivo e publique na praça.</p>
   </a>
   <a class="feature-card portal-card" href="/guias/">
-    <span class="feature-card__tag">Documentação</span>
-    <h2 class="feature-card__title">Guias</h2>
-    <p class="feature-card__body">Encontre os guias publicados e avisos sobre documentos que precisam ser atualizados.</p>
+    <span class="feature-card__tag">Quero avaliar</span>
+    <h3 class="feature-card__title">Conhecer os requisitos</h3>
+    <p class="feature-card__body">Veja o que é necessário para instalar e cuidar de uma caixa.</p>
   </a>
-  <a class="feature-card portal-card" href="/evolucao/">
-    <span class="feature-card__tag">11 de novembro de 2026</span>
-    <h2 class="feature-card__title">Evolução</h2>
-    <p class="feature-card__body">Leia um resumo das mudanças recentes sem acompanhar o histórico técnico.</p>
+  <a class="feature-card portal-card" href="/transparencia/">
+    <span class="feature-card__tag">Vim pelo GitHub</span>
+    <h3 class="feature-card__title">Explorar o projeto</h3>
+    <p class="feature-card__body">Encontre código, arquitetura, roadmap e formas de contribuir.</p>
   </a>
 </div>
-
-Para entender os termos, consulte o [glossário](/glossario/). Para saber quem mantém o projeto, veja [transparência](/transparencia/).
