@@ -136,7 +136,62 @@ defmodule TainaWeb.AccountLiveTest do
     assert match?({:ok, _ava}, Maraca.authenticate(member.username, "frase-longa-nova", tekoa))
   end
 
-  test "dispositivos: o sheet lista os aparelhos com acesso e revoga", %{conn: conn, tekoa: tekoa, member: member} do
+  test "editar nome: salvar troca o nome visível e a inicial do avatar", %{conn: conn, member: member} do
+    {:ok, lv, _html} = conn |> log_in(member) |> live(~p"/conta")
+
+    lv |> element(~S([phx-click="open_display_name"])) |> render_click()
+
+    assert has_element?(lv, "#display-name-sheet .sheet__panel")
+
+    html =
+      render_submit(lv, "save_display_name", %{
+        "account" => %{"display_name" => "Marina Alves"}
+      })
+
+    assert html =~ "Nome atualizado."
+    refute has_element?(lv, "#display-name-sheet")
+    assert html =~ "Marina Alves"
+    assert has_element?(lv, ".card .avatar", "M")
+  end
+
+  test "editar nome: deixar em branco volta ao nome de usuário", %{conn: conn, member: member} do
+    {:ok, lv, _html} = conn |> log_in(member) |> live(~p"/conta")
+
+    lv |> element(~S([phx-click="open_display_name"])) |> render_click()
+
+    html =
+      render_submit(lv, "save_display_name", %{
+        "account" => %{"display_name" => "   "}
+      })
+
+    assert html =~ "Nome atualizado."
+    assert html =~ "joao"
+    assert has_element?(lv, ".card .avatar", "J")
+  end
+
+  test "editar nome: nome longo demais mostra erro e mantém o sheet aberto", %{
+    conn: conn,
+    member: member
+  } do
+    {:ok, lv, _html} = conn |> log_in(member) |> live(~p"/conta")
+
+    lv |> element(~S([phx-click="open_display_name"])) |> render_click()
+
+    html =
+      render_submit(lv, "save_display_name", %{
+        "account" => %{"display_name" => String.duplicate("a", 81)}
+      })
+
+    assert html =~ "deve ter no máximo 80 caracteres"
+    assert has_element?(lv, "#display-name-sheet .sheet__panel")
+    refute html =~ "Nome atualizado."
+  end
+
+  test "dispositivos: revogar pede confirmação e confirmar tira o aparelho", %{
+    conn: conn,
+    tekoa: tekoa,
+    member: member
+  } do
     scope = Scope.new(member, tekoa)
     {:ok, %{device: _device}} = Maraca.create_device_token(scope, "Celular de João")
 
@@ -147,10 +202,42 @@ defmodule TainaWeb.AccountLiveTest do
     assert has_element?(lv, "#devices-sheet .sheet__panel", "Celular de João")
     assert has_element?(lv, "#devices-sheet .badge--active", "Atual")
 
-    html = lv |> element(~S(button[phx-click="revoke_device"])) |> render_click()
+    lv |> element(~S(button[phx-click="ask_revoke_device"])) |> render_click()
+
+    assert has_element?(lv, "#confirm-revoke-device", "Desconectar aparelho?")
+    assert has_element?(lv, "#confirm-revoke-device", "Celular de João")
+
+    html =
+      lv
+      |> element(~S(#confirm-revoke-device button[phx-click*="confirm_revoke_device"]))
+      |> render_click()
 
     assert html =~ "Acesso do aparelho revogado."
+    refute has_element?(lv, "#confirm-revoke-device")
     refute has_element?(lv, "#devices-sheet", "Celular de João")
+  end
+
+  test "dispositivos: cancelar a revogação mantém o aparelho na lista", %{
+    conn: conn,
+    tekoa: tekoa,
+    member: member
+  } do
+    scope = Scope.new(member, tekoa)
+    {:ok, %{device: _device}} = Maraca.create_device_token(scope, "Celular de João")
+
+    {:ok, lv, _html} = conn |> log_in(member) |> live(~p"/conta")
+
+    lv |> element(~S([phx-click="open_devices"])) |> render_click()
+    lv |> element(~S(button[phx-click="ask_revoke_device"])) |> render_click()
+
+    assert has_element?(lv, "#confirm-revoke-device", "Celular de João")
+
+    lv
+    |> element(~S(#confirm-revoke-device button[phx-click*="cancel_revoke_device"]))
+    |> render_click()
+
+    refute has_element?(lv, "#confirm-revoke-device")
+    assert has_element?(lv, "#devices-sheet", "Celular de João")
   end
 
   test "dispositivos sem aparelho diz com honestidade que a lista está vazia", %{conn: conn, member: member} do

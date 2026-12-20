@@ -119,6 +119,7 @@ defmodule TainaWeb.FilesLive do
     |> assign(:folder_counts, folder_counts(socket.assigns.current_scope, page.folders))
     |> assign(:folder_rkey, folder_rkey)
     |> assign(:folders, page.folders)
+    |> assign(:has_selectable?, any_selectable?(socket.assigns.current_scope, page.folders, page.files))
     |> assign(:item_count, length(page.folders) + length(page.files))
     |> assign(:modal, nil)
     |> assign(:move_target, nil)
@@ -138,6 +139,10 @@ defmodule TainaWeb.FilesLive do
       "file", id -> Ybira.delete_file(scope, id)
       "folder", id -> Ybira.delete_folder(scope, id)
     end)
+  end
+
+  defp any_selectable?(scope, folders, files) do
+    Enum.any?(folders, &own?(scope, &1)) or Enum.any?(files, &own?(scope, &1))
   end
 
   # "Pasta, 4 itens" (board): o agregado por pasta vem do contexto e vira o
@@ -182,6 +187,21 @@ defmodule TainaWeb.FilesLive do
       "folder", id -> Ybira.move_folder(scope, id, target)
     end)
   end
+
+  defp move_error_message(:circular_reference), do: gettext("Não dá para mover uma pasta para dentro dela mesma.")
+
+  defp move_error_message(reason) when reason in [:forbidden, :not_owner],
+    do: gettext("Só quem guardou este item pode mover.")
+
+  defp move_error_message(:not_found), do: gettext("Só dá para mover para as suas pastas.")
+  defp move_error_message(_other), do: gettext("Não foi possível mover agora.")
+
+  defp rename_error_message(reason) when reason in [:forbidden, :not_owner],
+    do: gettext("Só quem guardou este item pode renomear.")
+
+  defp rename_error_message(:not_found), do: gettext("Este item não existe mais.")
+  defp rename_error_message(%Ecto.Changeset{}), do: gettext("Escolha um nome válido.")
+  defp rename_error_message(_other), do: gettext("Não foi possível renomear.")
 
   defp owned_resource(scope, "file", rkey) do
     case Ybira.get_file(scope, rkey) do
@@ -244,6 +264,10 @@ defmodule TainaWeb.FilesLive do
           {:noreply,
            socket
            |> assign(:file_count, socket.assigns.file_count + length(files))
+           |> assign(
+             :has_selectable?,
+             socket.assigns.has_selectable? or Enum.any?(files, &own?(socket.assigns.current_scope, &1))
+           )
            |> assign(:item_count, socket.assigns.item_count + length(files))
            |> assign(:next_cursor, next_cursor)
            |> stream(:files, files)}
@@ -263,7 +287,7 @@ defmodule TainaWeb.FilesLive do
         {:noreply, assign(socket, :selection, selection)}
 
       {:error, _reason} ->
-        {:noreply, socket}
+        {:noreply, put_flash(socket, :error, gettext("Só dá para selecionar itens seus."))}
     end
   end
 
@@ -406,7 +430,7 @@ defmodule TainaWeb.FilesLive do
 
         case result do
           {:ok, _} -> {:noreply, refresh(socket)}
-          {:error, _} -> {:noreply, put_flash(socket, :error, gettext("Não foi possível renomear."))}
+          {:error, reason} -> {:noreply, put_flash(socket, :error, rename_error_message(reason))}
         end
     end
   end
@@ -428,17 +452,11 @@ defmodule TainaWeb.FilesLive do
       {:ok, _} ->
         {:noreply, socket |> put_flash(:info, gettext("Movido.")) |> refresh()}
 
-      {:error, :circular_reference} ->
+      {:error, reason} ->
         {:noreply,
          socket
          |> assign(:modal, nil)
-         |> put_flash(:error, gettext("Não dá para mover uma pasta para dentro dela mesma."))}
-
-      {:error, _} ->
-        {:noreply,
-         socket
-         |> assign(:modal, nil)
-         |> put_flash(:error, gettext("Só dá para mover para as suas pastas."))}
+         |> put_flash(:error, move_error_message(reason))}
     end
   end
 
@@ -601,6 +619,12 @@ defmodule TainaWeb.FilesLive do
                     phx-value-id={folder.rkey}
                   />
                 </label>
+                <span
+                  :if={@has_selectable? and not own?(@current_scope, folder)}
+                  class="selection-checkbox__spacer"
+                  aria-hidden="true"
+                >
+                </span>
                 <.service_square mark="ybira" />
               </div>
             </:leading>
@@ -642,6 +666,12 @@ defmodule TainaWeb.FilesLive do
                     phx-value-id={file.rkey}
                   />
                 </label>
+                <span
+                  :if={@has_selectable? and not own?(@current_scope, file)}
+                  class="selection-checkbox__spacer"
+                  aria-hidden="true"
+                >
+                </span>
                 <.service_square mark={file_mark(file.mime)} />
               </div>
             </:leading>

@@ -103,12 +103,13 @@ defmodule TainaWeb.FilePreviewLive do
   end
 
   # As rendições (dimensões, EXIF, thumbnails) moram nos metadados do produto;
-  # o arquivo do kernel só carrega o conteúdo. The context contract is
-  # success-only and returns %{} when no rendition exists.
+  # o arquivo do kernel só carrega o conteúdo. Se os metadados não puderem ser
+  # lidos, cai em %{} e a tela segue sem rendição.
   defp load_photo_metadata(scope, file) do
-    # credo:disable-for-next-line
-    {:ok, metadata} = Ybira.photo_metadata(scope, file)
-    metadata
+    case Ybira.photo_metadata(scope, file) do
+      {:ok, %{} = metadata} -> metadata
+      _error -> %{}
+    end
   end
 
   # Pré-visualização de texto: lê até 256 KB do disco (o suficiente para a tela;

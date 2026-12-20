@@ -95,6 +95,13 @@ defmodule Ypy.Maraca.Ava do
     change(ava, deactivated_at: deactivated_at)
   end
 
+  @doc "Atualiza apenas o nome de exibicao da conta."
+  def display_name_changeset(ava, display_name) do
+    ava
+    |> cast(%{display_name: normalize_display_name(display_name)}, [:display_name])
+    |> validate_length(:display_name, max: 80)
+  end
+
   @doc """
   O convite: um ava pendente, so com token hashado, papel e quem convidou. O
   token cru (e o link) e trabalho do produto; daqui sai so o hash.
@@ -147,6 +154,15 @@ defmodule Ypy.Maraca.Ava do
   end
 
   defp maybe_hash_password(changeset), do: changeset
+
+  defp normalize_display_name(name) when is_binary(name) do
+    case String.trim(name) do
+      "" -> nil
+      trimmed -> trimmed
+    end
+  end
+
+  defp normalize_display_name(_other), do: nil
 
   defp validate_username(changeset) do
     changeset

@@ -57,6 +57,38 @@ defmodule Taina.MaracaMembersTest do
     end
   end
 
+  describe "update_display_name/2" do
+    test "atualiza e apara o nome de exibição da conta atual" do
+      tekoa = tekoa_fixture()
+      member = active_ava_fixture(tekoa, %{display_name: "João Mendes"})
+      scope = Scope.new(member, tekoa)
+
+      assert {:ok, updated} = Maraca.update_display_name(scope, "  Marina Alves  ")
+      assert updated.display_name == "Marina Alves"
+
+      assert {:ok, found} = Maraca.get_member(scope, member.public_id)
+      assert found.display_name == "Marina Alves"
+    end
+
+    test "nome vazio ou só espaços limpa o nome de exibição" do
+      tekoa = tekoa_fixture()
+      scope = Scope.new(active_ava_fixture(tekoa, %{display_name: "João Mendes"}), tekoa)
+
+      assert {:ok, updated} = Maraca.update_display_name(scope, "   ")
+      assert is_nil(updated.display_name)
+    end
+
+    test "nome com mais de 80 caracteres devolve erro no campo" do
+      tekoa = tekoa_fixture()
+      scope = Scope.new(active_ava_fixture(tekoa), tekoa)
+
+      assert {:error, %Ecto.Changeset{} = changeset} =
+               Maraca.update_display_name(scope, String.duplicate("a", 81))
+
+      assert changeset.errors[:display_name]
+    end
+  end
+
   describe "revoke_invite/2" do
     test "zelador revoga convite pendente: apaga a linha e registra no mural" do
       tekoa = tekoa_fixture()

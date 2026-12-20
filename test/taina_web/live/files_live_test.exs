@@ -371,6 +371,67 @@ defmodule TainaWeb.FilesLiveTest do
   end
 
   describe "seleção múltipla" do
+    test "selecionar item de outra pessoa mostra o aviso de dono", %{
+      conn: conn,
+      scope: scope,
+      ava: ava
+    } do
+      other_scope = scope.tekoa |> active_ava_fixture(%{username: "outra"}) |> Scope.new(scope.tekoa)
+      {:ok, file} = Ybira.upload(other_scope, tmp_upload_fixture("oi", "da-outra.txt"))
+      {:ok, _} = Ybira.publicar_file(other_scope, file.rkey)
+
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/praca")
+
+      html = render_click(lv, "toggle_selection", %{"kind" => "file", "id" => file.rkey})
+
+      assert html =~ "Só dá para selecionar itens seus."
+    end
+
+    test "em mistura na praça, o item alheio ganha espaçador sem checkbox", %{
+      conn: conn,
+      scope: scope,
+      ava: ava
+    } do
+      other_scope = scope.tekoa |> active_ava_fixture(%{username: "outra"}) |> Scope.new(scope.tekoa)
+
+      {:ok, own_folder} = Ybira.create_folder(scope, %{name: "Minhas atas"})
+      {:ok, _} = Ybira.publicar_folder(scope, own_folder.rkey)
+      {:ok, own_file} = Ybira.upload(scope, tmp_upload_fixture("oi", "meu.txt"))
+      {:ok, _} = Ybira.publicar_file(scope, own_file.rkey)
+
+      {:ok, other_folder} =
+        Ybira.create_folder(other_scope, %{name: "Atas da outra"})
+
+      {:ok, _} = Ybira.publicar_folder(other_scope, other_folder.rkey)
+      {:ok, other_file} = Ybira.upload(other_scope, tmp_upload_fixture("oi", "da-outra.txt"))
+      {:ok, _} = Ybira.publicar_file(other_scope, other_file.rkey)
+
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/praca")
+
+      assert has_element?(lv, "#files-#{own_file.id} input.selection-checkbox")
+      assert has_element?(lv, "#files-#{other_file.id} .selection-checkbox__spacer")
+      refute has_element?(lv, "#files-#{other_file.id} input.selection-checkbox")
+
+      other_folder_row = lv |> element(".list-row--folder", "Atas da outra") |> render()
+      assert other_folder_row =~ "selection-checkbox__spacer"
+      refute other_folder_row =~ ~S(type="checkbox")
+    end
+
+    test "sem nenhum item próprio, a praça não reserva margem de seleção", %{
+      conn: conn,
+      scope: scope,
+      ava: ava
+    } do
+      other_scope = scope.tekoa |> active_ava_fixture(%{username: "outra"}) |> Scope.new(scope.tekoa)
+      {:ok, file} = Ybira.upload(other_scope, tmp_upload_fixture("oi", "da-outra.txt"))
+      {:ok, _} = Ybira.publicar_file(other_scope, file.rkey)
+
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/praca")
+
+      refute has_element?(lv, ".selection-checkbox__spacer")
+      refute has_element?(lv, ".selection-checkbox")
+    end
+
     test "move vários arquivos para a mesma pasta", %{conn: conn, scope: scope, ava: ava} do
       {:ok, folder} = Ybira.create_folder(scope, %{name: "Destino"})
       {:ok, first} = Ybira.upload(scope, tmp_upload_fixture("um", "um.txt"))
@@ -417,6 +478,41 @@ defmodule TainaWeb.FilesLiveTest do
   # --- fluxos de domínio preservados ---
 
   describe "fluxos preservados" do
+    test "renomear arquivo de outra pessoa mostra o aviso de dono", %{
+      conn: conn,
+      scope: scope,
+      ava: ava
+    } do
+      other_scope = scope.tekoa |> active_ava_fixture(%{username: "outra"}) |> Scope.new(scope.tekoa)
+      {:ok, file} = Ybira.upload(other_scope, tmp_upload_fixture("oi", "da-outra.txt"))
+      {:ok, _} = Ybira.publicar_file(other_scope, file.rkey)
+
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/praca")
+
+      render_click(lv, "open_rename", %{"kind" => "file", "id" => file.rkey, "name" => file.nome})
+
+      html = render_submit(lv, "rename_item", %{"folder" => %{"name" => "tentativa.txt"}})
+
+      assert html =~ "Só quem guardou este item pode renomear."
+    end
+
+    test "mover arquivo de outra pessoa mostra o aviso de dono", %{
+      conn: conn,
+      scope: scope,
+      ava: ava
+    } do
+      other_scope = scope.tekoa |> active_ava_fixture(%{username: "outra"}) |> Scope.new(scope.tekoa)
+      {:ok, file} = Ybira.upload(other_scope, tmp_upload_fixture("oi", "da-outra.txt"))
+      {:ok, _} = Ybira.publicar_file(other_scope, file.rkey)
+
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/praca")
+
+      html =
+        render_click(lv, "move_item", %{"kind" => "file", "id" => file.rkey, "target" => ""})
+
+      assert html =~ "Só quem guardou este item pode mover."
+    end
+
     test "cria pasta pelo modal", %{conn: conn, ava: ava} do
       {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/casa")
 

@@ -24,6 +24,13 @@
   cursor: pointer;
 }
 
+.selection-checkbox__spacer {
+  display: inline-block;
+  flex: 0 0 var(--size-touch);
+  width: var(--size-touch);
+  height: var(--size-touch);
+}
+
 .selection-checkbox {
   width: var(--space-5);
   height: var(--space-5);

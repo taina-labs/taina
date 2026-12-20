@@ -192,6 +192,9 @@ defmodule Taina.Maraca do
   @doc false
   defdelegate subscribe_to_my_events(ava), to: Events
 
+  @doc "Atualiza o nome de exibicao da propria conta."
+  defdelegate update_display_name(scope, display_name), to: Members
+
   @doc """
   A troca de papel e verbo do kernel (`Ypy.Maraca.mudar_papel/5`): guarda de
   zelador, protecao da ultima zeladoria e a entrada na cadeia sao dela.

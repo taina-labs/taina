@@ -204,6 +204,21 @@ defmodule Taina.Maraca.Members do
     end
   end
 
+  @doc "Atualiza o nome de exibicao da propria conta, sem ruido no mural."
+  def update_display_name(%Ypy.Scope{} = scope, display_name) when is_binary(display_name) or is_nil(display_name) do
+    Repo.with_scope(scope, fn ->
+      case Repo.one(from(a in Ava, where: a.tekoa_id == ^scope.tekoa.id and a.id == ^scope.ava.id)) do
+        nil ->
+          {:error, :not_found}
+
+        %Ava{} = ava ->
+          ava
+          |> Ava.display_name_changeset(display_name)
+          |> Repo.update()
+      end
+    end)
+  end
+
   @doc """
   A troca de papel e verbo do kernel (`Ypy.Maraca.mudar_papel/5`): guarda de
   zelador, protecao da ultima zeladoria e a entrada na cadeia sao dela.

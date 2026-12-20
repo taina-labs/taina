@@ -23,11 +23,15 @@ defmodule TainaWeb.AccountLive do
     socket =
       socket
       |> assign_pedidos(socket.assigns.current_scope)
+      |> assign(:confirm_revoke_device, nil)
       |> assign(:devices, [])
       |> assign(:devices_error, false)
+      |> assign(:display_name_errors, [])
+      |> assign(:display_name_value, socket.assigns.current_scope.ava.display_name || "")
       |> assign(:page_title, gettext("Conta"))
       |> assign(:password_errors, %{})
       |> assign(:show_devices, false)
+      |> assign(:show_display_name, false)
       |> assign(:show_password, false)
 
     {:ok, socket}
@@ -71,6 +75,52 @@ defmodule TainaWeb.AccountLive do
     {:noreply, close_password_sheet(socket)}
   end
 
+  def handle_event("open_display_name", _params, socket) do
+    {:noreply,
+     socket
+     |> assign(:display_name_errors, [])
+     |> assign(:display_name_value, socket.assigns.current_scope.ava.display_name || "")
+     |> assign(:show_display_name, true)}
+  end
+
+  def handle_event("close_display_name", _params, socket) do
+    {:noreply,
+     socket
+     |> assign(:display_name_errors, [])
+     |> assign(:show_display_name, false)}
+  end
+
+  def handle_event("save_display_name", %{"account" => %{"display_name" => display_name}}, socket) do
+    case Maraca.update_display_name(socket.assigns.current_scope, display_name) do
+      {:ok, updated_ava} ->
+        current_scope = %{socket.assigns.current_scope | ava: updated_ava}
+
+        {:noreply,
+         socket
+         |> assign(:current_scope, current_scope)
+         |> assign(:display_name_errors, [])
+         |> assign(:display_name_value, updated_ava.display_name || "")
+         |> assign(:show_display_name, false)
+         |> Phoenix.LiveView.put_flash(:info, gettext("Nome atualizado."))}
+
+      {:error, %Ecto.Changeset{} = changeset} ->
+        {:noreply,
+         socket
+         |> assign(:display_name_errors, display_name_errors(changeset))
+         |> assign(:display_name_value, display_name)
+         |> assign(:show_display_name, true)}
+
+      {:error, _reason} ->
+        {:noreply,
+         socket
+         |> assign(:show_display_name, true)
+         |> Phoenix.LiveView.put_flash(
+           :error,
+           gettext("Não foi possível atualizar o nome agora. Tente de novo.")
+         )}
+    end
+  end
+
   def handle_event("retry_pedidos", _params, socket) do
     {:noreply, assign_pedidos(socket, socket.assigns.current_scope)}
   end
@@ -97,39 +147,32 @@ defmodule TainaWeb.AccountLive do
     {:noreply, close_devices_sheet(socket)}
   end
 
+  def handle_event("ask_revoke_device", %{"id" => public_id}, socket) do
+    case Enum.find(socket.assigns.devices, &(&1.public_id == public_id)) do
+      nil ->
+        {:noreply, socket}
+
+      device ->
+        {:noreply, assign(socket, :confirm_revoke_device, %{id: device.public_id, name: device.name})}
+    end
+  end
+
+  def handle_event("cancel_revoke_device", _params, socket) do
+    {:noreply, assign(socket, :confirm_revoke_device, nil)}
+  end
+
   # Revogar um aparelho tira o acesso dele na hora (o app precisa entrar de
   # novo). Idempotente no contexto; a lista volta do banco.
-  def handle_event("revoke_device", %{"id" => public_id}, socket) do
-    scope = socket.assigns.current_scope
+  def handle_event("confirm_revoke_device", _params, socket) do
+    case socket.assigns.confirm_revoke_device do
+      nil ->
+        {:noreply, socket}
 
-    case Maraca.revoke_device(scope, public_id) do
-      {:ok, _device} ->
-        case Maraca.list_devices(scope) do
-          {:ok, devices} ->
-            {:noreply,
-             socket
-             |> assign(:devices, active_devices(devices))
-             |> assign(:devices_error, false)
-             |> Phoenix.LiveView.put_flash(:info, gettext("Acesso do aparelho revogado."))}
-
-          {:error, _reason} ->
-            {:noreply,
-             socket
-             |> assign(:devices, [])
-             |> assign(:devices_error, true)
-             |> Phoenix.LiveView.put_flash(
-               :info,
-               gettext("Acesso revogado. Não foi possível atualizar a lista agora.")
-             )}
-        end
-
-      {:error, _reason} ->
+      %{id: public_id} ->
         {:noreply,
-         Phoenix.LiveView.put_flash(
-           socket,
-           :error,
-           gettext("Não foi possível revogar o aparelho agora. Tente de novo.")
-         )}
+         socket
+         |> assign(:confirm_revoke_device, nil)
+         |> revoke_device(public_id)}
     end
   end
 
@@ -159,7 +202,45 @@ defmodule TainaWeb.AccountLive do
   # Fechar o sheet desmonta o form (`:if` do sheet): na reabertura os campos
   # voltam vazios, sem senha velha preenchida.
   defp close_devices_sheet(socket) do
-    socket |> assign(:show_devices, false) |> assign(:devices, [])
+    socket
+    |> assign(:confirm_revoke_device, nil)
+    |> assign(:devices, [])
+    |> assign(:show_devices, false)
+  end
+
+  defp revoke_device(socket, public_id) do
+    scope = socket.assigns.current_scope
+
+    case Maraca.revoke_device(scope, public_id) do
+      {:ok, _device} ->
+        refresh_devices(socket, scope)
+
+      {:error, _reason} ->
+        Phoenix.LiveView.put_flash(
+          socket,
+          :error,
+          gettext("Não foi possível revogar o aparelho agora. Tente de novo.")
+        )
+    end
+  end
+
+  defp refresh_devices(socket, scope) do
+    case Maraca.list_devices(scope) do
+      {:ok, devices} ->
+        socket
+        |> assign(:devices, active_devices(devices))
+        |> assign(:devices_error, false)
+        |> Phoenix.LiveView.put_flash(:info, gettext("Acesso do aparelho revogado."))
+
+      {:error, _reason} ->
+        socket
+        |> assign(:devices, [])
+        |> assign(:devices_error, true)
+        |> Phoenix.LiveView.put_flash(
+          :info,
+          gettext("Acesso revogado. Não foi possível atualizar a lista agora.")
+        )
+    end
   end
 
   defp close_password_sheet(socket) do
@@ -183,6 +264,12 @@ defmodule TainaWeb.AccountLive do
   end
 
   defp invite_path(return_to), do: ~p"/moradores/convidar?#{[return_to: return_to]}"
+
+  defp display_name_errors(%Ecto.Changeset{} = changeset) do
+    changeset.errors
+    |> Keyword.get_values(:display_name)
+    |> Enum.map(&translate_error/1)
+  end
 
   defp password_errors(:invalid_credentials) do
     %{"current_password" => [gettext("Não é a sua senha atual. Confira e tente de novo.")]}
@@ -233,6 +320,9 @@ defmodule TainaWeb.AccountLive do
             <p class="type-h3">{person_name(@current_scope.ava)}</p>
             <p class="type-body-sm text-muted">{person_meta(@current_scope)}</p>
           </div>
+          <.button kind="ghost" size="sm" phx-click="open_display_name">
+            {gettext("Editar")}
+          </.button>
         </.card>
 
         <ul class="list">
@@ -341,6 +431,55 @@ defmodule TainaWeb.AccountLive do
         </form>
       </.sheet>
 
+      <.sheet
+        id="display-name-sheet"
+        show={@show_display_name}
+        on_cancel="close_display_name"
+        kind="content"
+        title={gettext("Editar nome")}
+      >
+        <form
+          id="display-name-form"
+          phx-submit="save_display_name"
+          phx-auto-recover="ignore"
+          class="col gap-4"
+        >
+          <p class="type-body text-secondary">
+            {gettext("Como seu nome aparece para as outras pessoas da comunidade. Deixe em branco para usar seu nome de usuário.")}
+          </p>
+          <.field
+            label={gettext("Nome de exibição")}
+            name="account[display_name]"
+            id="account_display_name"
+            value={@display_name_value}
+            placeholder={@current_scope.ava.username}
+            maxlength="80"
+            autocomplete="name"
+            errors={@display_name_errors}
+          />
+
+          <div class="row gap-3 mt-2">
+            <.button
+              kind="secondary"
+              size="md"
+              class="flex-1"
+              phx-click={JS.push("close_display_name")}
+            >
+              {gettext("Cancelar")}
+            </.button>
+            <.button
+              type="submit"
+              kind="primary"
+              size="md"
+              class="flex-1"
+              phx-disable-with={gettext("Salvando...")}
+            >
+              {gettext("Salvar")}
+            </.button>
+          </div>
+        </form>
+      </.sheet>
+
       <.sheet id="devices-sheet" show={@show_devices} on_cancel="close_devices" kind="content" title={gettext("Dispositivos")}>
         <div class="col gap-2">
           <p class="type-body-sm text-secondary">
@@ -370,7 +509,12 @@ defmodule TainaWeb.AccountLive do
               meta={device_meta(device)}
             >
               <:actions>
-                <.button kind="ghost" size="sm" phx-click="revoke_device" phx-value-id={device.public_id}>
+                <.button
+                  kind="ghost"
+                  size="sm"
+                  phx-click="ask_revoke_device"
+                  phx-value-id={device.public_id}
+                >
                   {gettext("Revogar")}
                 </.button>
               </:actions>
@@ -382,6 +526,23 @@ defmodule TainaWeb.AccountLive do
            </p>
         </div>
       </.sheet>
+
+      <.dialog
+        id="confirm-revoke-device"
+        show={@confirm_revoke_device != nil}
+        kind="destructive"
+        title={gettext("Desconectar aparelho?")}
+        body={
+          @confirm_revoke_device &&
+            gettext(
+              "O aparelho \"%{name}\" vai perder o acesso até entrar de novo com sua senha. Nenhum arquivo será apagado.",
+              name: @confirm_revoke_device.name
+            )
+        }
+        confirm_label={gettext("Revogar acesso")}
+        on_cancel={JS.push("cancel_revoke_device")}
+        on_confirm={JS.push("confirm_revoke_device")}
+      />
     </Layouts.page>
     """
   end

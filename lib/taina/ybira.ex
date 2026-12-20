@@ -122,7 +122,7 @@ defmodule Taina.Ybira do
   defdelegate pending_job_counts(), to: Storage
 
   @doc "Delegates the photo_metadata operation to its Ybira submodule."
-  @spec photo_metadata(scope(), file()) :: {:ok, metadata()}
+  @spec photo_metadata(scope(), file()) :: {:ok, metadata()} | {:error, term()}
   defdelegate photo_metadata(scope, file), to: Files
 
   @doc "Delegates the photos_metadata operation to its Ybira submodule."
