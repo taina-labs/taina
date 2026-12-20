@@ -2,7 +2,7 @@
    mantenha em sincronia. */
 
 .media-frame {
-  min-height: 280px;
+  min-height: var(--size-media-frame-min);
   overflow: hidden;
 }
 

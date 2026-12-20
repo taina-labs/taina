@@ -19,9 +19,9 @@
      proprio. Laterais e pe preservam safe-area em qualquer largura (paisagem
      em iPhone/Android e tablets em PWA). */
   padding-top: var(--space-4);
-  padding-inline: calc(var(--space-4) + env(safe-area-inset-left, 0px))
-    calc(var(--space-4) + env(safe-area-inset-right, 0px));
-  padding-bottom: calc(var(--size-nav-mobile) + var(--space-6) + env(safe-area-inset-bottom, 0px));
+  padding-inline: calc(var(--space-4) + var(--safe-left))
+    calc(var(--space-4) + var(--safe-right));
+  padding-bottom: calc(var(--space-6) + var(--safe-bottom));
   /* `backwards` (não `both`): aplica o estado inicial antes de começar, mas
      NÃO persiste o `transform` ao terminar, um transform permanente criaria
      um stacking context que prenderia modais (position: fixed) atrás das
@@ -55,16 +55,16 @@
    abaixo do notch/status bar. O !important vence o `top: 0` inline do
    topbar.js; posição/altura são dele. */
 .topbar {
-  top: env(safe-area-inset-top, 0px) !important;
+  top: var(--safe-top-bar) !important;
 }
 
 @media (min-width: 768px) {
   .shell__content {
     max-width: var(--measure-shell);
     padding-top: var(--space-6);
-    padding-inline: calc(var(--space-6) + env(safe-area-inset-left, 0px))
-      calc(var(--space-6) + env(safe-area-inset-right, 0px));
-    padding-bottom: calc(var(--space-12) + env(safe-area-inset-bottom, 0px));
+    padding-inline: calc(var(--space-6) + var(--safe-left))
+      calc(var(--space-6) + var(--safe-right));
+    padding-bottom: calc(var(--space-12) + var(--safe-bottom));
   }
 }
 
@@ -73,9 +73,9 @@
 @media (min-width: 1024px) {
   .shell__content {
     padding-top: var(--space-8);
-    padding-inline: calc(var(--space-8) + env(safe-area-inset-left, 0px))
-      calc(var(--space-8) + env(safe-area-inset-right, 0px));
-    padding-bottom: calc(var(--space-12) + env(safe-area-inset-bottom, 0px));
+    padding-inline: calc(var(--space-8) + var(--safe-left))
+      calc(var(--space-8) + var(--safe-right));
+    padding-bottom: calc(var(--space-12) + var(--safe-bottom));
   }
 }
 
@@ -88,9 +88,9 @@
     /* centrado: o teto de largura não empilha o respiro todo à direita */
     margin-inline: auto;
     padding-top: var(--space-10);
-    padding-inline: calc(var(--space-10) + env(safe-area-inset-left, 0px))
-      calc(var(--space-10) + env(safe-area-inset-right, 0px));
-    padding-bottom: calc(var(--space-12) + env(safe-area-inset-bottom, 0px));
+    padding-inline: calc(var(--space-10) + var(--safe-left))
+      calc(var(--space-10) + var(--safe-right));
+    padding-bottom: calc(var(--space-12) + var(--safe-bottom));
   }
 }
 
@@ -113,33 +113,33 @@
   position: fixed;
   top: 0;
   inset-inline: 0;
-  height: env(safe-area-inset-top, 0px);
+  height: var(--safe-top-bar);
   background: var(--bg-app);
-  z-index: 25;
+  z-index: var(--z-chrome);
   pointer-events: none;
 }
 
 .shell--hub .shell__content {
   max-width: var(--measure-wide);
   margin-inline: auto;
-  padding-top: calc(var(--space-4) + env(safe-area-inset-top, 0px));
+  padding-top: calc(var(--space-4) + var(--safe-top-bar));
 }
 
 @media (min-width: 768px) {
   .shell--hub .shell__content {
-    padding-top: calc(var(--space-6) + env(safe-area-inset-top, 0px));
+    padding-top: calc(var(--space-6) + var(--safe-top-bar));
   }
 }
 
 @media (min-width: 1024px) {
   .shell--hub .shell__content {
-    padding-top: calc(var(--space-8) + env(safe-area-inset-top, 0px));
+    padding-top: calc(var(--space-8) + var(--safe-top-bar));
   }
 }
 
 @media (min-width: 1440px) {
   .shell--hub .shell__content {
-    padding-top: calc(var(--space-10) + env(safe-area-inset-top, 0px));
+    padding-top: calc(var(--space-10) + var(--safe-top-bar));
   }
 }
 
@@ -149,14 +149,20 @@
   margin-inline: auto;
 }
 
+@media (max-width: 767.98px) {
+  .shell--service .shell__content {
+    padding-bottom: calc(var(--nav-mobile-height) + var(--space-6));
+  }
+}
+
 /* auth: fundo sólido, sem céu noturno, sem estrelas, sem brilho (6.5). */
 .shell--auth {
   background: var(--bg-deep);
   align-items: center;
-  padding-top: calc(var(--space-6) + env(safe-area-inset-top, 0px));
-  padding-inline: calc(var(--space-4) + env(safe-area-inset-left, 0px))
-    calc(var(--space-4) + env(safe-area-inset-right, 0px));
-  padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+  padding-top: calc(var(--space-6) + var(--safe-top-bar));
+  padding-inline: calc(var(--space-4) + var(--safe-left))
+    calc(var(--space-4) + var(--safe-right));
+  padding-bottom: calc(var(--space-6) + var(--safe-bottom));
 }
 
 .shell--auth::before {
@@ -164,9 +170,9 @@
   position: fixed;
   top: 0;
   inset-inline: 0;
-  height: env(safe-area-inset-top, 0px);
+  height: var(--safe-top-bar);
   background: var(--bg-deep);
-  z-index: 25;
+  z-index: var(--z-chrome);
   pointer-events: none;
 }
 
@@ -193,10 +199,10 @@
    composicao centrada em --measure-card. */
 @media (min-width: 1024px) {
   .shell--auth--wide {
-    padding-top: calc(var(--space-8) + env(safe-area-inset-top, 0px));
-    padding-inline: calc(var(--space-8) + env(safe-area-inset-left, 0px))
-      calc(var(--space-8) + env(safe-area-inset-right, 0px));
-    padding-bottom: calc(var(--space-8) + env(safe-area-inset-bottom, 0px));
+    padding-top: calc(var(--space-8) + var(--safe-top-bar));
+    padding-inline: calc(var(--space-8) + var(--safe-left))
+      calc(var(--space-8) + var(--safe-right));
+    padding-bottom: calc(var(--space-8) + var(--safe-bottom));
   }
 
   .shell--auth--wide .shell__content {
@@ -229,6 +235,9 @@
    moldura de botão. */
 .auth-link {
   align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch);
   padding: 0;
   border: 0;
   background: none;
@@ -259,8 +268,8 @@
   position: fixed;
   top: 0;
   inset-inline: 0;
-  height: env(safe-area-inset-top, 0px);
+  height: var(--safe-top-bar);
   background: var(--bg-app);
-  z-index: 24;
+  z-index: var(--z-chrome-under);
   pointer-events: none;
 }

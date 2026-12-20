@@ -11,11 +11,11 @@
   inset: 0;
   /* acima da barra de abas (30) e do visualizador fullscreen (50); abaixo do
      flash (60), que deve aparecer sobre tudo. */
-  z-index: 55;
+  z-index: var(--z-overlay);
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding-top: calc(var(--space-4) + env(safe-area-inset-top, 0px));
+  padding-top: calc(var(--space-4) + var(--safe-top-bar));
   background: var(--surface-scrim);
   animation: sheet-overlay-in 150ms ease backwards;
 }
@@ -23,13 +23,13 @@
 .sheet__panel {
   width: 100%;
   max-width: var(--measure-sheet);
-  max-height: min(85dvh, calc(100dvh - env(safe-area-inset-top, 0px) - var(--space-8)));
+  max-height: min(85dvh, calc(100dvh - var(--safe-top-bar) - var(--space-8)));
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--surface-raised);
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
-  padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  padding-inline: var(--safe-left) var(--safe-right);
+  padding-bottom: calc(var(--space-4) + var(--safe-bottom));
   box-shadow: var(--elevation-lifted);
   animation: sheet-in 240ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
 }
@@ -125,15 +125,15 @@
 @media (min-width: 768px) {
   .sheet {
     align-items: center;
-    padding-top: calc(var(--space-4) + env(safe-area-inset-top, 0px));
-    padding-inline: calc(var(--space-4) + env(safe-area-inset-left, 0px))
-      calc(var(--space-4) + env(safe-area-inset-right, 0px));
-    padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+    padding-top: calc(var(--space-4) + var(--safe-top-bar));
+    padding-inline: calc(var(--space-4) + var(--safe-left))
+      calc(var(--space-4) + var(--safe-right));
+    padding-bottom: calc(var(--space-4) + var(--safe-bottom));
   }
 
   .sheet__panel {
     max-height: calc(
-      100dvh - var(--space-8) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+      100dvh - var(--space-8) - var(--safe-top-bar) - var(--safe-bottom)
     );
     border-radius: var(--radius-xl);
     padding-inline: 0;
@@ -146,6 +146,10 @@
   .sheet,
   .sheet__panel {
     animation: none;
+  }
+
+  .sheet__item:active {
+    transform: none;
   }
 }
 

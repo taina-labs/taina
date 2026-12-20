@@ -4,7 +4,7 @@
 .viewer {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: var(--z-viewer);
   display: flex;
   flex-direction: column;
   background: var(--bg-viewer);
@@ -13,10 +13,10 @@
 
 /* header do visualizador: desce abaixo do notch/status bar do iOS */
 .viewer > header {
-  padding-top: calc(var(--space-4) + env(safe-area-inset-top, 0px));
-  padding-right: calc(var(--space-4) + env(safe-area-inset-right, 0px));
+  padding-top: calc(var(--space-4) + var(--safe-top-bar));
+  padding-right: calc(var(--space-4) + var(--safe-right));
   padding-bottom: var(--space-4);
-  padding-left: calc(var(--space-4) + env(safe-area-inset-left, 0px));
+  padding-left: calc(var(--space-4) + var(--safe-left));
 }
 
 .viewer__stage {
@@ -26,7 +26,7 @@
   align-items: center;
   justify-content: center;
   position: relative;
-  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  padding-inline: var(--safe-left) var(--safe-right);
 }
 
 .viewer__stage img,
@@ -62,17 +62,17 @@
 }
 
 .viewer__nav--prev {
-  left: calc(var(--space-2) + env(safe-area-inset-left, 0px));
+  left: calc(var(--space-2) + var(--safe-left));
 }
 .viewer__nav--next {
-  right: calc(var(--space-2) + env(safe-area-inset-right, 0px));
+  right: calc(var(--space-2) + var(--safe-right));
 }
 
 .viewer__caption {
   padding-top: var(--space-3);
-  padding-right: calc(var(--space-4) + env(safe-area-inset-right, 0px));
-  padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
-  padding-left: calc(var(--space-4) + env(safe-area-inset-left, 0px));
+  padding-right: calc(var(--space-4) + var(--safe-right));
+  padding-bottom: calc(var(--space-3) + var(--safe-bottom));
+  padding-left: calc(var(--space-4) + var(--safe-left));
   background: var(--surface-scrim-strong);
   font-size: var(--font-size-sm);
   /* nome de arquivo longo encolhe com reticências, não rouba a área da foto */
@@ -110,5 +110,9 @@
 @media (prefers-reduced-motion: reduce) {
   .viewer {
     animation: none;
+  }
+
+  .viewer__nav:active {
+    transform: translateY(-50%);
   }
 }

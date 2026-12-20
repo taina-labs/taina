@@ -6,9 +6,9 @@
 
 .fab {
   position: fixed;
-  right: calc(var(--space-4) + env(safe-area-inset-right, 0px));
-  bottom: calc(var(--size-nav-mobile) + var(--space-4) + env(safe-area-inset-bottom, 0px));
-  z-index: 30;
+  right: calc(var(--space-4) + var(--safe-right));
+  bottom: calc(var(--nav-mobile-height) + var(--space-4));
+  z-index: var(--z-fab);
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -48,5 +48,15 @@ body.keyboard-open .fab {
 @media (min-width: 768px) {
   .fab {
     display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fab {
+    transition: none;
+  }
+
+  .fab:active {
+    transform: none;
   }
 }

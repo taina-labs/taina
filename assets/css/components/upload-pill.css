@@ -1,12 +1,12 @@
 /* Floating upload status, anchored above the mobile service tab bar. */
 .upload-pill {
   position: fixed;
-  z-index: 20;
-  right: calc(var(--space-5) + env(safe-area-inset-right, 0px));
-  bottom: calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+  z-index: var(--z-pill);
+  right: calc(var(--space-5) + var(--safe-right));
+  bottom: calc(var(--space-5) + var(--safe-bottom));
   max-width: calc(
-    100vw - var(--space-5) - var(--space-5) - env(safe-area-inset-left, 0px) -
-      env(safe-area-inset-right, 0px)
+    100vw - var(--space-5) - var(--space-5) - var(--safe-left) -
+      var(--safe-right)
   );
   border: var(--border-hairline) solid var(--border-subtle);
   border-radius: var(--radius-pill);
@@ -41,7 +41,7 @@
 
 .upload-pill__trigger:focus-visible {
   outline: var(--border-thick) solid var(--brand-primary);
-  outline-offset: var(--space-1);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .upload-pill__dot {
@@ -71,6 +71,9 @@
 }
 
 .upload-error-details__summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch);
   cursor: pointer;
   color: var(--brand-primary);
   font-size: var(--font-size-sm);
@@ -82,7 +85,7 @@
 
 .upload-error-details__summary:focus-visible {
   outline: var(--border-thick) solid var(--brand-primary);
-  outline-offset: var(--space-1);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .upload-error-details__body {
@@ -153,11 +156,11 @@
 
 @media (max-width: 767.98px) {
   .upload-pill {
-    right: calc(var(--space-4) + env(safe-area-inset-right, 0px));
-    bottom: calc(var(--size-nav-mobile) + var(--space-3) + env(safe-area-inset-bottom, 0px));
+    right: calc(var(--space-4) + var(--safe-right));
+    bottom: calc(var(--nav-mobile-height) + var(--space-3));
     max-width: calc(
-      100vw - var(--space-4) - var(--space-4) - env(safe-area-inset-left, 0px) -
-        env(safe-area-inset-right, 0px)
+      100vw - var(--space-4) - var(--space-4) - var(--safe-left) -
+        var(--safe-right)
     );
   }
 
@@ -174,5 +177,9 @@
 
   .upload-pill__trigger {
     transition: none;
+  }
+
+  .upload-pill__trigger:active {
+    transform: none;
   }
 }

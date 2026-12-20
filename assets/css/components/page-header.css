@@ -7,16 +7,16 @@
 .page-header {
   position: sticky;
   top: 0;
-  z-index: 25;
+  z-index: var(--z-chrome);
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: var(--space-3);
-  min-height: calc(var(--size-appbar) + env(safe-area-inset-top, 0px));
-  padding-top: calc(var(--space-2) + env(safe-area-inset-top, 0px));
-  padding-right: calc(var(--space-4) + env(safe-area-inset-right, 0px));
+  min-height: calc(var(--size-appbar) + var(--safe-top-bar));
+  padding-top: calc(var(--space-2) + var(--safe-top-bar));
+  padding-right: calc(var(--space-4) + var(--safe-right));
   padding-bottom: var(--space-2);
-  padding-left: calc(var(--space-4) + env(safe-area-inset-left, 0px));
+  padding-left: calc(var(--space-4) + var(--safe-left));
   background: var(--bg-app);
 }
 
@@ -67,7 +67,7 @@
 
 @media (min-width: 768px) {
   .page-header {
-    padding-right: calc(var(--space-6) + env(safe-area-inset-right, 0px));
-    padding-left: calc(var(--space-6) + env(safe-area-inset-left, 0px));
+    padding-right: calc(var(--space-6) + var(--safe-right));
+    padding-left: calc(var(--space-6) + var(--safe-left));
   }
 }

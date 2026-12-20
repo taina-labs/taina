@@ -54,6 +54,7 @@
   --color-red-300: #ff8080;
   --color-red-500: #e5484d;
   --color-red-600: #c03538;
+  --color-red-700: #9a2422;
   --color-amber-500: #efb54a;
 
   /* ---------- primitives - scale ---------- */
@@ -171,7 +172,7 @@
   --feedback-success: var(--color-forest-400);
   --feedback-warning: var(--color-amber-500);
   --feedback-error: var(--color-red-500);
-  --feedback-error-strong: #9a2422;
+  --feedback-error-strong: var(--color-red-700);
   --feedback-info: var(--color-sky-500);
 
   /* cores das variantes do componente Badge (Kind do Penpot) */
@@ -210,4 +211,30 @@
 
   /* preenchimento dos campos de formulario (night-800 translucido) */
   --field-bg: rgb(15 23 41 / 0.6);
+
+  /* safe-area e barras moveis (PWA iOS/Android) */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  /* folga extra sob a status bar quando ha notch/ilha (0px no desktop) */
+  --safe-top-bar: min(calc(var(--safe-top) * 1.35), calc(var(--safe-top) + var(--space-4)));
+  /* barra inferior mais enxuta: metade do safe-bottom (~17px no iPhone) mantem folga acima da home bar (~13px) */
+  --safe-bottom-bar: calc(var(--safe-bottom) * 0.5);
+  --nav-mobile-height: calc(var(--size-control-lg) + var(--safe-bottom-bar));
+
+  /* foco, moldura e camadas */
+  --focus-ring-offset: var(--border-thick);
+  --size-media-frame-min: 280px;
+  --ratio-photo-desktop: 278 / 200;
+  --z-base: 1;
+  --z-pill: 20;
+  --z-chrome-under: 24;
+  --z-chrome: 25;
+  --z-fab: 30;
+  --z-skip: 40;
+  --z-viewer: 50;
+  --z-scrim: 54;
+  --z-overlay: 55;
+  --z-flash: 60;
 }

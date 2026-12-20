@@ -8,11 +8,10 @@
 .service-header {
   position: sticky;
   top: 0;
-  z-index: 25;
+  z-index: var(--z-chrome);
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  padding-top: env(safe-area-inset-top, 0px);
+  padding-top: var(--safe-top-bar);
   background: var(--bg-app);
 }
 
@@ -23,9 +22,9 @@
   gap: var(--space-3);
   min-height: var(--size-appbar);
   padding-top: var(--space-2);
-  padding-right: calc(var(--space-4) + env(safe-area-inset-right, 0px));
+  padding-right: calc(var(--space-4) + var(--safe-right));
   padding-bottom: var(--space-2);
-  padding-left: calc(var(--space-4) + env(safe-area-inset-left, 0px));
+  padding-left: calc(var(--space-4) + var(--safe-left));
 }
 
 .service-header__title {
@@ -73,8 +72,12 @@
 }
 
 @media (min-width: 768px) {
+  .service-header {
+    gap: var(--space-1);
+  }
+
   .service-header__top {
-    padding-right: calc(var(--space-6) + env(safe-area-inset-right, 0px));
-    padding-left: calc(var(--space-6) + env(safe-area-inset-left, 0px));
+    padding-right: calc(var(--space-6) + var(--safe-right));
+    padding-left: calc(var(--space-6) + var(--safe-left));
   }
 }

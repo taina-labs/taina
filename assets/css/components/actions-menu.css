@@ -11,13 +11,13 @@
 /* no mobile o botão-âncora carrega o tamanho de toque como os itens */
 .actions-menu__trigger {
   position: relative;
-  z-index: 1;
+  z-index: var(--z-base);
 }
 
 .actions-menu__scrim {
   position: fixed;
   inset: 0;
-  z-index: 54;
+  z-index: var(--z-scrim);
   display: none;
   background: var(--surface-scrim);
   animation: actions-menu-scrim-in 180ms ease-out;
@@ -29,14 +29,14 @@
   bottom: 0;
   /* acima da barra de abas (30) e do visualizador fullscreen (50); abaixo do
      flash (60). */
-  z-index: 55;
+  z-index: var(--z-overlay);
   display: none;
   flex-direction: column;
-  max-height: min(85dvh, calc(100dvh - env(safe-area-inset-top, 0px) - var(--space-8)));
+  max-height: min(85dvh, calc(100dvh - var(--safe-top-bar) - var(--space-8)));
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
-  padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+  padding-inline: var(--safe-left) var(--safe-right);
+  padding-bottom: calc(var(--space-3) + var(--safe-bottom));
   background: var(--surface-raised);
   border-top: var(--border-hairline) solid var(--border-default);
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
@@ -156,10 +156,10 @@
     bottom: auto;
     min-width: var(--size-menu-min);
     max-width: calc(
-      100vw - var(--space-8) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)
+      100vw - var(--space-8) - var(--safe-left) - var(--safe-right)
     );
     max-height: calc(
-      100dvh - var(--space-8) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)
+      100dvh - var(--space-8) - var(--safe-top-bar) - var(--safe-bottom)
     );
     /* nunca estoura a tela: em viewport estreita o menu encolhe */
     padding: var(--space-2);
@@ -193,6 +193,10 @@
   .actions-menu__item,
   .actions-menu__close {
     transition: none;
+  }
+
+  .actions-menu__item:active {
+    transform: none;
   }
 }
 
