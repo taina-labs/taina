@@ -216,6 +216,82 @@ defmodule TainaWeb.UploadLiveTest do
            )
   end
 
+  test "completed casa uploads offer publish to praca", %{
+    conn: conn,
+    scope: scope,
+    ava: ava
+  } do
+    _first = complete_upload(scope, "um.txt", "um")
+    _second = complete_upload(scope, "dois.txt", "dois")
+
+    {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/enviar")
+    manager = upload_manager(lv)
+
+    assert has_element?(manager, "#upload-publish-all", "Publicar 2 na praça")
+
+    manager |> element("#upload-publish-all") |> render_click()
+
+    assert has_element?(manager, "#confirm-publish-uploads")
+
+    assert has_element?(
+             manager,
+             "#confirm-publish-uploads .dialog__title",
+             "Publicar 2 arquivos na praça?"
+           )
+
+    assert has_element?(manager, "#confirm-publish-uploads button", "Deixar na casa")
+    assert has_element?(manager, "#confirm-publish-uploads button", "Publicar")
+  end
+
+  test "cancelling post-upload publish leaves files in casa", %{
+    conn: conn,
+    scope: scope,
+    ava: ava
+  } do
+    upload = complete_upload(scope, "relato.txt", "relato")
+
+    {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/enviar")
+    manager = upload_manager(lv)
+
+    manager |> element("#upload-publish-all") |> render_click()
+    manager |> element("#confirm-publish-uploads button", "Deixar na casa") |> render_click()
+
+    refute has_element?(manager, "#confirm-publish-uploads")
+    assert has_element?(manager, "#upload-publish-all")
+    assert {:ok, %{zona: :casa}} = Ybira.get_file(scope, upload.file.rkey)
+  end
+
+  test "confirming post-upload publish moves completed uploads to praca", %{
+    conn: conn,
+    scope: scope,
+    ava: ava
+  } do
+    first = complete_upload(scope, "um.txt", "um")
+    second = complete_upload(scope, "dois.txt", "dois")
+
+    {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/enviar")
+    manager = upload_manager(lv)
+
+    manager |> element("#upload-publish-all") |> render_click()
+
+    manager
+    |> element("#confirm-publish-uploads button[phx-click=confirm_publish_uploads]")
+    |> render_click()
+
+    assert has_element?(
+             manager,
+             "#upload-publish-feedback",
+             "2 arquivos publicados na praça."
+           )
+
+    assert has_element?(manager, "#upload-durable-#{first.public_id}", "Concluído, na praça")
+    assert has_element?(manager, "#upload-durable-#{second.public_id}", "Concluído, na praça")
+    refute has_element?(manager, "#upload-publish-all")
+
+    assert {:ok, %{zona: :praca}} = Ybira.get_file(scope, first.file.rkey)
+    assert {:ok, %{zona: :praca}} = Ybira.get_file(scope, second.file.rkey)
+  end
+
   test "post-upload shortcuts open the destination folder", %{
     conn: conn,
     scope: scope,

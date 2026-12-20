@@ -41,9 +41,11 @@ defmodule TainaWeb.UploadManagerLive do
           |> assign(:client_active, [])
           |> assign(:client_failed, [])
           |> assign(:client_pending, [])
+          |> assign(:confirm_publish_uploads?, false)
           |> assign(:current_scope, scope)
           |> assign(:durable_uploads, [])
           |> assign(:max_file_size, Config.max_blob_size())
+          |> assign(:publish_feedback, nil)
           |> assign(:quota_error?, false)
           |> assign(:reconcile_timer, nil)
           |> assign(:route_context, route_context)
@@ -213,6 +215,15 @@ defmodule TainaWeb.UploadManagerLive do
       |> assign(:quota_error?, state.quota_error?)
 
     socket =
+      if state.active != [] or state.pending != [] do
+        socket
+        |> assign(:publish_feedback, nil)
+        |> assign(:confirm_publish_uploads?, false)
+      else
+        socket
+      end
+
+    socket =
       if was_client_busy and state.active == [] and state.pending == [] do
         reload_durable_uploads(socket)
       else
@@ -241,6 +252,40 @@ defmodule TainaWeb.UploadManagerLive do
     {:noreply, push_event(socket, "upload_queue_clear_failed", %{})}
   end
 
+  def handle_event("ask_publish_uploads", _params, socket) do
+    if publishable_uploads(socket.assigns.durable_uploads) == [] do
+      {:noreply, socket}
+    else
+      {:noreply, assign(socket, :confirm_publish_uploads?, true)}
+    end
+  end
+
+  def handle_event("cancel_publish_uploads", _params, socket) do
+    {:noreply, assign(socket, :confirm_publish_uploads?, false)}
+  end
+
+  def handle_event("confirm_publish_uploads", _params, socket) do
+    scope = socket.assigns.current_scope
+
+    {published, failed} =
+      socket.assigns.durable_uploads
+      |> publishable_uploads()
+      |> Enum.reduce({0, 0}, fn %Upload{file: %{rkey: rkey}}, {ok_count, err_count} ->
+        case Ybira.publicar_file(scope, rkey) do
+          {:ok, _file} -> {ok_count + 1, err_count}
+          {:error, _reason} -> {ok_count, err_count + 1}
+        end
+      end)
+
+    socket =
+      socket
+      |> assign(:confirm_publish_uploads?, false)
+      |> assign(:publish_feedback, publish_feedback_message(published, failed))
+      |> reload_durable_uploads()
+
+    {:noreply, socket}
+  end
+
   @impl true
   def handle_info({:upload_manager_route_context, context}, socket) do
     route_context =
@@ -250,8 +295,10 @@ defmodule TainaWeb.UploadManagerLive do
 
     socket =
       socket
-      |> assign(:route_context, route_context)
+      |> assign(:confirm_publish_uploads?, false)
+      |> assign(:publish_feedback, nil)
       |> assign(:quota_error?, false)
+      |> assign(:route_context, route_context)
 
     {:noreply, push_visibility_event(socket)}
   end
@@ -320,9 +367,38 @@ defmodule TainaWeb.UploadManagerLive do
     socket
   end
 
+  defp publishable_uploads(uploads) do
+    Enum.filter(uploads, fn
+      %Upload{state: :completed, file: %{rkey: rkey, zona: :casa}} when is_binary(rkey) -> true
+      _other -> false
+    end)
+  end
+
+  defp publish_feedback_message(0, 0), do: nil
+
+  defp publish_feedback_message(succeeded, 0) do
+    {:info,
+     ngettext("1 arquivo publicado na praça.", "%{count} arquivos publicados na praça.", succeeded, count: succeeded)}
+  end
+
+  defp publish_feedback_message(0, _failed) do
+    {:error, gettext("Não foi possível publicar na praça.")}
+  end
+
+  defp publish_feedback_message(succeeded, failed) do
+    success =
+      ngettext("1 arquivo publicado na praça", "%{count} arquivos publicados na praça", succeeded, count: succeeded)
+
+    {:error, gettext("%{success}; %{count} não puderam ser concluídos.", success: success, count: failed)}
+  end
+
+  defp publish_feedback_class({:info, _message}), do: "type-body-sm text-success mt-3"
+  defp publish_feedback_class({:error, _message}), do: "type-body-sm text-error mt-3"
+
   defp render_state(assigns) do
     active_durable_uploads = active_durable_uploads(assigns.durable_uploads)
     completed_uploads = Enum.filter(assigns.durable_uploads, &(&1.state == :completed))
+    publishable_count = assigns.durable_uploads |> publishable_uploads() |> length()
 
     active_count = length(assigns.client_active)
     pending_count = length(assigns.client_pending)
@@ -341,6 +417,7 @@ defmodule TainaWeb.UploadManagerLive do
       active_count + pending_count + length(assigns.client_failed) > 0 or
         assigns.durable_uploads != []
     )
+    |> assign(:publishable_count, publishable_count)
     |> assign(:show_post_upload_shortcuts?, show_post_upload_shortcuts?)
   end
 
@@ -368,6 +445,8 @@ defmodule TainaWeb.UploadManagerLive do
 
   defp durable_state_text(%Upload{state: :queued}), do: gettext("Na fila")
   defp durable_state_text(%Upload{state: :processing}), do: gettext("Guardando na casa")
+  defp durable_state_text(%Upload{state: :completed, file: %{zona: :praca}}), do: gettext("Concluído, na praça")
+
   defp durable_state_text(%Upload{state: :completed}), do: gettext("Concluído")
   defp durable_state_text(%Upload{state: :failed}), do: gettext("Falhou")
 
@@ -742,6 +821,18 @@ defmodule TainaWeb.UploadManagerLive do
                 {gettext("Ver em Documentos")}
               </.button>
               <.button
+                :if={@publishable_count > 0}
+                id="upload-publish-all"
+                kind="secondary"
+                size="sm"
+                icon="share"
+                phx-click="ask_publish_uploads"
+              >
+                {ngettext("Publicar na praça", "Publicar %{count} na praça", @publishable_count,
+                  count: @publishable_count
+                )}
+              </.button>
+              <.button
                 :if={@has_completed_media?}
                 kind="secondary"
                 size="sm"
@@ -750,6 +841,15 @@ defmodule TainaWeb.UploadManagerLive do
                 {gettext("Ver na Galeria")}
               </.button>
             </div>
+
+            <p
+              :if={@publish_feedback}
+              id="upload-publish-feedback"
+              role="status"
+              class={publish_feedback_class(@publish_feedback)}
+            >
+              {elem(@publish_feedback, 1)}
+            </p>
 
             <.button
               :if={@client_failed != []}
@@ -762,6 +862,29 @@ defmodule TainaWeb.UploadManagerLive do
             </.button>
           </section>
         </main>
+
+        <.dialog
+          id="confirm-publish-uploads"
+          show={@confirm_publish_uploads? and @publishable_count > 0}
+          kind="confirm"
+          title={
+            ngettext(
+              "Publicar 1 arquivo na praça?",
+              "Publicar %{count} arquivos na praça?",
+              @publishable_count,
+              count: @publishable_count
+            )
+          }
+          body={
+            gettext(
+              "Todos os moradores vão poder ver e baixar estes arquivos. Você pode voltar para a casa depois."
+            )
+          }
+          cancel_label={gettext("Deixar na casa")}
+          confirm_label={gettext("Publicar")}
+          on_confirm="confirm_publish_uploads"
+          on_cancel={JS.push("cancel_publish_uploads")}
+        />
       </div>
 
       <aside

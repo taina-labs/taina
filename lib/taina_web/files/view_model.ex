@@ -174,6 +174,17 @@ defmodule TainaWeb.Files.ViewModel do
   def selection_name(1), do: gettext("1 item selecionado")
   def selection_name(count), do: gettext("%{count} itens selecionados", count: count)
 
+  def selection_has_folder?(selection), do: Enum.any?(selection, fn {kind, _id} -> kind == "folder" end)
+
+  def selection_has_zona?(selection_zones, zona),
+    do: Enum.any?(selection_zones, fn {_key, item_zona} -> item_zona == zona end)
+
+  def selection_items_for_zona(selection, selection_zones, zona) do
+    selection
+    |> Enum.filter(fn {kind, id} -> Map.get(selection_zones, {kind, id}) == zona end)
+    |> MapSet.new()
+  end
+
   def shell_back(nil, _breadcrumb, _zona), do: ~p"/"
 
   def shell_back(_folder_rkey, breadcrumb, zona) do
@@ -187,6 +198,9 @@ defmodule TainaWeb.Files.ViewModel do
 
   def confirm_title(%{kind: "selection-delete", count: count}),
     do: ngettext("Remover 1 item?", "Remover %{count} itens?", count, count: count)
+
+  def confirm_title(%{kind: "selection-publish", count: count}),
+    do: ngettext("Publicar 1 item na praça?", "Publicar %{count} itens na praça?", count, count: count)
 
   def confirm_title(%{name: name}), do: gettext("Remover %{name}?", name: name)
   def confirm_title(_confirm), do: nil
@@ -204,6 +218,12 @@ defmodule TainaWeb.Files.ViewModel do
 
   def toggle_selection(selection, item) do
     if MapSet.member?(selection, item), do: MapSet.delete(selection, item), else: MapSet.put(selection, item)
+  end
+
+  def toggle_selection_zona(selection_zones, key, zona) do
+    if Map.has_key?(selection_zones, key),
+      do: Map.delete(selection_zones, key),
+      else: Map.put(selection_zones, key, zona)
   end
 
   def upload_path(folder_id, return_to) do
@@ -239,6 +259,15 @@ defmodule TainaWeb.Files.ViewModel do
   def confirm_body(%{kind: "selection-delete"}),
     do: gettext("Os itens vão para a lixeira. As pastas levam o que está dentro delas.")
 
+  def confirm_body(%{kind: "selection-publish", has_folder?: true}),
+    do:
+      gettext(
+        "Todos os moradores vão poder ver e baixar estes itens. As pastas selecionadas também publicam tudo o que está dentro delas."
+      )
+
+  def confirm_body(%{kind: "selection-publish"}),
+    do: gettext("Todos os moradores vão poder ver e baixar estes itens. Você pode voltar para a casa depois.")
+
   def confirm_body(%{kind: "file"}), do: gettext("O arquivo vai para a lixeira e some de vez depois de 30 dias.")
 
   def confirm_body(%{kind: "folder"}),
@@ -247,14 +276,22 @@ defmodule TainaWeb.Files.ViewModel do
   def confirm_body(_confirm), do: nil
 
   def confirm_kind(%{kind: "publish-folder"}), do: "confirm"
+  def confirm_kind(%{kind: "selection-publish"}), do: "confirm"
   def confirm_kind(_confirm), do: "destructive"
 
   def confirm_event(%{kind: "publish-folder"}), do: "confirm_zone"
+  def confirm_event(%{kind: "selection-publish"}), do: "confirm_publish_selected"
   def confirm_event(%{kind: "selection-delete"}), do: "confirm_delete_selected"
   def confirm_event(_confirm), do: "confirm_delete"
 
   def confirm_label(%{kind: "publish-folder"}), do: gettext("Publicar tudo")
+  def confirm_label(%{kind: "selection-publish"}), do: gettext("Publicar")
   def confirm_label(_confirm), do: nil
+
+  def confirm_cancel_label(%{kind: kind}) when kind in ["publish-folder", "selection-publish"],
+    do: gettext("Deixar na casa")
+
+  def confirm_cancel_label(_confirm), do: nil
 
   def selection_flash(_action, 0, 0), do: nil
 
@@ -268,6 +305,12 @@ defmodule TainaWeb.Files.ViewModel do
           ngettext("1 item enviado para a lixeira.", "%{count} itens enviados para a lixeira.", succeeded,
             count: succeeded
           )
+
+        :publish ->
+          ngettext("1 item publicado na praça.", "%{count} itens publicados na praça.", succeeded, count: succeeded)
+
+        :unpublish ->
+          ngettext("1 item tirado da praça.", "%{count} itens tirados da praça.", succeeded, count: succeeded)
       end
 
     {:info, message}
@@ -281,6 +324,12 @@ defmodule TainaWeb.Files.ViewModel do
 
         :delete ->
           ngettext("1 item enviado para a lixeira", "%{count} itens enviados para a lixeira", succeeded, count: succeeded)
+
+        :publish ->
+          ngettext("1 item publicado na praça", "%{count} itens publicados na praça", succeeded, count: succeeded)
+
+        :unpublish ->
+          ngettext("1 item tirado da praça", "%{count} itens tirados da praça", succeeded, count: succeeded)
       end
 
     {:error, gettext("%{success}; %{count} não puderam ser concluídos.", success: success, count: failed)}

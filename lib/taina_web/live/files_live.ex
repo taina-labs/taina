@@ -34,7 +34,8 @@ defmodule TainaWeb.FilesLive do
     {:ok,
      socket
      |> assign(:page_title, gettext("Documentos"))
-     |> assign(:selection, MapSet.new())}
+     |> assign(:selection, MapSet.new())
+     |> assign(:selection_zones, %{})}
   end
 
   @impl true
@@ -130,6 +131,7 @@ defmodule TainaWeb.FilesLive do
     |> assign(:rename_target, nil)
     |> assign(:return_to, return_to)
     |> assign(:selection, MapSet.new())
+    |> assign(:selection_zones, %{})
     |> assign(:zona, zona)
     |> stream(:files, page.files, reset: true)
   end
@@ -138,6 +140,20 @@ defmodule TainaWeb.FilesLive do
     apply_selected_items(selection, fn
       "file", id -> Ybira.delete_file(scope, id)
       "folder", id -> Ybira.delete_folder(scope, id)
+    end)
+  end
+
+  defp publish_selected_items(scope, selection) do
+    apply_selected_items(selection, fn
+      "file", id -> Ybira.publicar_file(scope, id)
+      "folder", id -> Ybira.publicar_folder(scope, id)
+    end)
+  end
+
+  defp unpublish_selected_items(scope, selection) do
+    apply_selected_items(selection, fn
+      "file", id -> Ybira.tirar_file_da_praca(scope, id)
+      "folder", id -> Ybira.tirar_folder_da_praca(scope, id)
     end)
   end
 
@@ -282,9 +298,10 @@ defmodule TainaWeb.FilesLive do
 
   def handle_event("toggle_selection", %{"kind" => kind, "id" => id}, socket) when kind in ["file", "folder"] do
     case owned_resource(socket.assigns.current_scope, kind, id) do
-      {:ok, _item} ->
+      {:ok, item} ->
         selection = toggle_selection(socket.assigns.selection, {kind, id})
-        {:noreply, assign(socket, :selection, selection)}
+        selection_zones = toggle_selection_zona(socket.assigns.selection_zones, {kind, id}, item.zona)
+        {:noreply, socket |> assign(:selection, selection) |> assign(:selection_zones, selection_zones)}
 
       {:error, _reason} ->
         {:noreply, put_flash(socket, :error, gettext("Só dá para selecionar itens seus."))}
@@ -292,7 +309,7 @@ defmodule TainaWeb.FilesLive do
   end
 
   def handle_event("clear_selection", _params, socket) do
-    {:noreply, assign(socket, :selection, MapSet.new())}
+    {:noreply, socket |> assign(:selection, MapSet.new()) |> assign(:selection_zones, %{})}
   end
 
   def handle_event("ask_delete_selected", _params, socket) do
@@ -302,6 +319,71 @@ defmodule TainaWeb.FilesLive do
       {:noreply, socket}
     else
       {:noreply, assign(socket, :confirm, %{kind: "selection-delete", count: count})}
+    end
+  end
+
+  def handle_event("ask_publish_selected", _params, socket) do
+    casa_items =
+      selection_items_for_zona(
+        socket.assigns.selection,
+        socket.assigns.selection_zones,
+        :casa
+      )
+
+    count = MapSet.size(casa_items)
+
+    if count == 0 do
+      {:noreply, socket}
+    else
+      {:noreply,
+       assign(socket, :confirm, %{
+         kind: "selection-publish",
+         count: count,
+         has_folder?: selection_has_folder?(casa_items)
+       })}
+    end
+  end
+
+  def handle_event("confirm_publish_selected", _params, socket) do
+    casa_items =
+      selection_items_for_zona(
+        socket.assigns.selection,
+        socket.assigns.selection_zones,
+        :casa
+      )
+
+    {published, failed} = publish_selected_items(socket.assigns.current_scope, casa_items)
+
+    socket =
+      socket
+      |> assign(:confirm, nil)
+      |> assign(:selection, MapSet.new())
+      |> assign(:selection_zones, %{})
+      |> maybe_selection_flash(:publish, published, failed)
+
+    {:noreply, refresh(socket)}
+  end
+
+  def handle_event("unpublish_selected", _params, socket) do
+    praca_items =
+      selection_items_for_zona(
+        socket.assigns.selection,
+        socket.assigns.selection_zones,
+        :praca
+      )
+
+    if MapSet.size(praca_items) == 0 do
+      {:noreply, socket}
+    else
+      {unpublished, failed} = unpublish_selected_items(socket.assigns.current_scope, praca_items)
+
+      socket =
+        socket
+        |> assign(:selection, MapSet.new())
+        |> assign(:selection_zones, %{})
+        |> maybe_selection_flash(:unpublish, unpublished, failed)
+
+      {:noreply, refresh(socket)}
     end
   end
 
@@ -337,6 +419,7 @@ defmodule TainaWeb.FilesLive do
       |> assign(:modal, nil)
       |> assign(:move_target, nil)
       |> assign(:selection, MapSet.new())
+      |> assign(:selection_zones, %{})
       |> maybe_selection_flash(:move, moved, failed)
 
     {:noreply, refresh(socket)}
@@ -349,6 +432,7 @@ defmodule TainaWeb.FilesLive do
       socket
       |> assign(:confirm, nil)
       |> assign(:selection, MapSet.new())
+      |> assign(:selection_zones, %{})
       |> maybe_selection_flash(:delete, deleted, failed)
 
     {:noreply, refresh(socket)}
@@ -585,7 +669,23 @@ defmodule TainaWeb.FilesLive do
 
       <div :if={MapSet.size(@selection) > 0} id="files-selection-toolbar" class="selection-toolbar row between mb-4">
         <span class="selection-toolbar__count">{selection_name(MapSet.size(@selection))}</span>
-        <div class="row gap-2">
+        <div class="selection-toolbar__actions row gap-2">
+          <.button
+            :if={selection_has_zona?(@selection_zones, :casa)}
+            kind="secondary"
+            size="sm"
+            phx-click="ask_publish_selected"
+          >
+            {gettext("Publicar na praça")}
+          </.button>
+          <.button
+            :if={selection_has_zona?(@selection_zones, :praca)}
+            kind="secondary"
+            size="sm"
+            phx-click="unpublish_selected"
+          >
+            {gettext("Voltar para a casa")}
+          </.button>
           <.button kind="secondary" size="sm" phx-click="open_move_selected">{gettext("Mover")}</.button>
           <.button kind="danger" size="sm" phx-click="ask_delete_selected">{gettext("Remover")}</.button>
           <.button kind="ghost" size="sm" phx-click="clear_selection">{gettext("Cancelar")}</.button>
@@ -775,6 +875,7 @@ defmodule TainaWeb.FilesLive do
         kind={confirm_kind(@confirm)}
         title={confirm_title(@confirm)}
         body={confirm_body(@confirm)}
+        cancel_label={confirm_cancel_label(@confirm)}
         confirm_label={confirm_label(@confirm)}
         on_confirm={confirm_event(@confirm)}
         on_cancel={JS.push("close_modal")}

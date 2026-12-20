@@ -473,6 +473,162 @@ defmodule TainaWeb.FilesLiveTest do
       assert {:ok, trashed_folders} = Ybira.list_trash_folders(scope)
       assert Enum.any?(trashed_folders, &(&1.rkey == folder.rkey))
     end
+
+    test "publica em lote os arquivos selecionados da casa", %{
+      conn: conn,
+      scope: scope,
+      ava: ava
+    } do
+      {:ok, first} = Ybira.upload(scope, tmp_upload_fixture("um", "um.txt"))
+      {:ok, second} = Ybira.upload(scope, tmp_upload_fixture("dois", "dois.txt"))
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/casa")
+
+      lv |> element(~s(input[phx-value-kind="file"][phx-value-id="#{first.rkey}"])) |> render_click()
+      lv |> element(~s(input[phx-value-kind="file"][phx-value-id="#{second.rkey}"])) |> render_click()
+
+      assert has_element?(
+               lv,
+               "#files-selection-toolbar button[phx-click=ask_publish_selected]",
+               "Publicar na praça"
+             )
+
+      refute has_element?(
+               lv,
+               "#files-selection-toolbar button[phx-click=unpublish_selected]"
+             )
+
+      lv |> element("#files-selection-toolbar button[phx-click=ask_publish_selected]") |> render_click()
+
+      assert has_element?(lv, "#confirm-remove .dialog__title", "Publicar 2 itens na praça?")
+      assert has_element?(lv, "#confirm-remove button", "Deixar na casa")
+      assert has_element?(lv, "#confirm-remove button", "Publicar")
+      assert render(lv) =~ "Você pode voltar para a casa depois."
+
+      lv |> element("#confirm-remove button[phx-click=confirm_publish_selected]") |> render_click()
+
+      assert render(lv) =~ "2 itens publicados na praça."
+      assert {:ok, %{zona: :praca}} = Ybira.get_file(scope, first.rkey)
+      assert {:ok, %{zona: :praca}} = Ybira.get_file(scope, second.rkey)
+    end
+
+    test "aviso de publicação em lote menciona o conteúdo das pastas", %{
+      conn: conn,
+      scope: scope,
+      ava: ava
+    } do
+      {:ok, folder} = Ybira.create_folder(scope, %{name: "Atas"})
+      {:ok, file} = Ybira.upload(scope, tmp_upload_fixture("oi", "ata.txt"), folder_rkey: folder.rkey)
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/casa")
+
+      lv
+      |> element(~s(input[phx-value-kind="folder"][phx-value-id="#{folder.rkey}"]))
+      |> render_click()
+
+      lv |> element("#files-selection-toolbar button[phx-click=ask_publish_selected]") |> render_click()
+
+      assert has_element?(lv, "#confirm-remove .dialog__title", "Publicar 1 item na praça?")
+      assert render(lv) =~ "As pastas selecionadas também publicam tudo o que está dentro delas."
+
+      lv |> element("#confirm-remove button[phx-click=confirm_publish_selected]") |> render_click()
+
+      assert render(lv) =~ "1 item publicado na praça."
+      assert {:ok, %{zona: :praca}} = Ybira.get_folder(scope, folder.rkey)
+      assert {:ok, %{zona: :praca}} = Ybira.get_file(scope, file.rkey)
+    end
+
+    test "tira em lote os itens selecionados da praça", %{
+      conn: conn,
+      scope: scope,
+      ava: ava
+    } do
+      {:ok, file} = Ybira.upload(scope, tmp_upload_fixture("oi", "na-praca.txt"))
+      {:ok, _} = Ybira.publicar_file(scope, file.rkey)
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/praca")
+
+      lv |> element(~s(input[phx-value-kind="file"][phx-value-id="#{file.rkey}"])) |> render_click()
+
+      assert has_element?(
+               lv,
+               "#files-selection-toolbar button[phx-click=unpublish_selected]",
+               "Voltar para a casa"
+             )
+
+      refute has_element?(
+               lv,
+               "#files-selection-toolbar button[phx-click=ask_publish_selected]"
+             )
+
+      lv |> element("#files-selection-toolbar button[phx-click=unpublish_selected]") |> render_click()
+
+      assert render(lv) =~ "1 item tirado da praça."
+      assert {:ok, %{zona: :casa}} = Ybira.get_file(scope, file.rkey)
+    end
+
+    test "dentro da pasta, publicar em lote age só nos itens da casa", %{
+      conn: conn,
+      scope: scope,
+      ava: ava
+    } do
+      {:ok, folder} = Ybira.create_folder(scope, %{name: "Misturada"})
+      {:ok, casa_file} = Ybira.upload(scope, tmp_upload_fixture("oi", "na-casa.txt"), folder_rkey: folder.rkey)
+      {:ok, praca_file} = Ybira.upload(scope, tmp_upload_fixture("oi", "na-praca.txt"), folder_rkey: folder.rkey)
+      {:ok, _} = Ybira.publicar_file(scope, praca_file.rkey)
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/pasta/#{folder.rkey}")
+
+      lv |> element(~s(input[phx-value-kind="file"][phx-value-id="#{casa_file.rkey}"])) |> render_click()
+      lv |> element(~s(input[phx-value-kind="file"][phx-value-id="#{praca_file.rkey}"])) |> render_click()
+
+      assert has_element?(
+               lv,
+               "#files-selection-toolbar button[phx-click=ask_publish_selected]"
+             )
+
+      assert has_element?(
+               lv,
+               "#files-selection-toolbar button[phx-click=unpublish_selected]"
+             )
+
+      lv |> element("#files-selection-toolbar button[phx-click=ask_publish_selected]") |> render_click()
+
+      assert has_element?(lv, "#confirm-remove .dialog__title", "Publicar 1 item na praça?")
+
+      lv |> element("#confirm-remove button[phx-click=confirm_publish_selected]") |> render_click()
+
+      assert render(lv) =~ "1 item publicado na praça."
+      assert {:ok, %{zona: :praca}} = Ybira.get_file(scope, casa_file.rkey)
+      assert {:ok, %{zona: :praca}} = Ybira.get_file(scope, praca_file.rkey)
+    end
+
+    test "dentro da pasta, tirar da praça em lote age só nos itens da praça", %{
+      conn: conn,
+      scope: scope,
+      ava: ava
+    } do
+      {:ok, folder} = Ybira.create_folder(scope, %{name: "Misturada"})
+      {:ok, casa_file} = Ybira.upload(scope, tmp_upload_fixture("oi", "na-casa.txt"), folder_rkey: folder.rkey)
+      {:ok, praca_file} = Ybira.upload(scope, tmp_upload_fixture("oi", "na-praca.txt"), folder_rkey: folder.rkey)
+      {:ok, _} = Ybira.publicar_file(scope, praca_file.rkey)
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/pasta/#{folder.rkey}")
+
+      lv |> element(~s(input[phx-value-kind="file"][phx-value-id="#{casa_file.rkey}"])) |> render_click()
+      lv |> element(~s(input[phx-value-kind="file"][phx-value-id="#{praca_file.rkey}"])) |> render_click()
+
+      assert has_element?(
+               lv,
+               "#files-selection-toolbar button[phx-click=ask_publish_selected]"
+             )
+
+      assert has_element?(
+               lv,
+               "#files-selection-toolbar button[phx-click=unpublish_selected]"
+             )
+
+      lv |> element("#files-selection-toolbar button[phx-click=unpublish_selected]") |> render_click()
+
+      assert render(lv) =~ "1 item tirado da praça."
+      assert {:ok, %{zona: :casa}} = Ybira.get_file(scope, casa_file.rkey)
+      assert {:ok, %{zona: :casa}} = Ybira.get_file(scope, praca_file.rkey)
+    end
   end
 
   # --- fluxos de domínio preservados ---
