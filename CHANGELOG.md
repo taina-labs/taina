@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.16.0](https://github.com/taina-labs/taina/compare/v0.15.0...v0.16.0) (2026-12-20)
+
+
+### Features
+
+* **gallery:** add directional viewer transitions and live touch swipe follow-through ([bd346b1](https://github.com/taina-labs/taina/commit/bd346b12587af285942b03ba986090f73b7e19c4))
+* **home,storage:** streamline hub layout, smart recent links, and compact storage card ([b1ae84b](https://github.com/taina-labs/taina/commit/b1ae84bb4df5b1e1d37a021d60afec4599077073))
+* **saude:** remove duplicated community links and collapse technical details ([c55c83b](https://github.com/taina-labs/taina/commit/c55c83b03814f8355b1e649f80d30420711372b4))
+* **ui:** standardize semantic motion tokens and smooth component transitions ([de9a3e3](https://github.com/taina-labs/taina/commit/de9a3e35dce50b3dfccd3c9c0d15effb51522372))
+
 ## [0.15.0](https://github.com/taina-labs/taina/compare/v0.14.0...v0.15.0) (2026-12-20)
 
 
