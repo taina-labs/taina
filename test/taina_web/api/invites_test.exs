@@ -173,4 +173,64 @@ defmodule TainaWeb.API.InvitesTest do
       assert body["error"]["details"]["password"]
     end
   end
+
+  describe "convite coletivo pelo app" do
+    setup %{conn: conn} do
+      tekoa = tekoa_fixture()
+      zelador = zelador_fixture(tekoa)
+      {:ok, %{convite: convite, token: token}} = Maraca.create_group_invite(zelador, tekoa, max_uses: 2)
+
+      %{conn: conn, tekoa: tekoa, zelador: zelador, convite: convite, token: token}
+    end
+
+    test "status do convite coletivo ativo: valida e nao exige auth", %{conn: conn, token: token} do
+      body = conn |> get(~p"/api/v1/invites/#{token}") |> json_response(200)
+      assert body == %{"valid" => true}
+    end
+
+    test "status de token coletivo invalido responde 401 no envelope", %{conn: conn} do
+      body = conn |> get(~p"/api/v1/invites/token-falso") |> json_response(401)
+      assert body["error"]["code"] == "invalid_token"
+    end
+
+    test "aceite coletivo cria duas contas com token de dispositivo e recusa a terceira", %{
+      conn: conn,
+      tekoa: tekoa,
+      token: token
+    } do
+      first =
+        conn
+        |> post(~p"/api/v1/invites/#{token}/accept", %{
+          "username" => "ana",
+          "password" => "senhasegura123",
+          "display_name" => "Ana",
+          "device_name" => "Celular da Ana"
+        })
+        |> json_response(201)
+
+      second =
+        conn
+        |> post(~p"/api/v1/invites/#{token}/accept", %{
+          "username" => "bia",
+          "password" => "senhasegura123",
+          "display_name" => "Bia"
+        })
+        |> json_response(201)
+
+      assert String.starts_with?(first["token"], "tnd_")
+      assert String.starts_with?(second["token"], "tnd_")
+      assert first["device"]["name"] == "Celular da Ana"
+      assert first["tekoa"]["public_id"] == tekoa.public_id
+
+      third =
+        conn
+        |> post(~p"/api/v1/invites/#{token}/accept", %{
+          "username" => "caio",
+          "password" => "senhasegura123"
+        })
+        |> json_response(401)
+
+      assert third["error"]["code"] == "invalid_token"
+    end
+  end
 end

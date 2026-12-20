@@ -38,6 +38,14 @@ defmodule TainaWeb.MuralText do
     Enum.uniq(refs)
   end
 
+  def sentence(%Entry{tipo: "invite_created", payload: %{"max_uses" => max_uses}} = event, names)
+      when is_integer(max_uses) and max_uses > 1 do
+    gettext("%{actor} criou um convite coletivo para até %{max_uses} pessoas.",
+      actor: actor_label(event, names),
+      max_uses: max_uses
+    )
+  end
+
   def sentence(%Entry{tipo: "invite_created"} = event, names) do
     if event.payload["role"] == "zelador" do
       gettext("%{actor} convidou uma nova pessoa para cuidar da máquina.", actor: actor_label(event, names))
@@ -54,6 +62,11 @@ defmodule TainaWeb.MuralText do
 
   def sentence(%Entry{tipo: "invite_accepted"} = event, names),
     do: gettext("%{actor} entrou na comunidade.", actor: actor_label(event, names))
+
+  def sentence(%Entry{tipo: "invite_revoked", payload: %{"max_uses" => max_uses}} = event, names)
+      when is_integer(max_uses) and max_uses > 1 do
+    gettext("%{actor} revogou um convite coletivo.", actor: actor_label(event, names))
+  end
 
   def sentence(%Entry{tipo: "invite_revoked", payload: %{"role" => "zelador"}} = event, names),
     do: gettext("%{actor} revogou um convite para cuidar da máquina.", actor: actor_label(event, names))

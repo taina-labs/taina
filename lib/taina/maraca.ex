@@ -130,6 +130,9 @@ defmodule Taina.Maraca do
   """
   defdelegate list_devices(scope), to: Devices
 
+  @doc "Os convites coletivos nao revogados da Tekoa, do mais recente para o mais antigo."
+  defdelegate list_group_invites(scope), to: Invites
+
   @doc false
   defdelegate list_members(scope), to: Members
 
@@ -210,6 +213,9 @@ defmodule Taina.Maraca do
   @doc false
   defdelegate update_tekoa_quota(scope, quota_bytes), to: Members
 
+  @doc "Revoga um convite coletivo. Revogar de novo devolve o mesmo convite, sem novo evento."
+  defdelegate revoke_group_invite(scope, convite_public_id), to: Invites
+
   @doc false
   defdelegate revoke_invite(scope, member_public_id), to: Invites
 
@@ -256,6 +262,14 @@ defmodule Taina.Maraca do
   derrubar o convite.
   """
   def invite_user(zelador, tekoa, opts \\ []), do: Invites.invite_user(zelador, tekoa, opts)
+
+  @doc """
+  O convite coletivo (multiuso): um token hasheado com um teto de usos. O
+  token cru volta pro chamador montar o link/QR. O registro do mural vai para
+  a cadeia depois do commit: a escrita do ledger e consequencia, e nao pode
+  derrubar o convite.
+  """
+  def create_group_invite(zelador, tekoa, opts \\ []), do: Invites.create_group_invite(zelador, tekoa, opts)
 
   @doc """
   A projecao legivel do mural: as entradas da cadeia, da mais recente para a

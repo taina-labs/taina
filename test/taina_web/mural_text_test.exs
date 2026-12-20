@@ -31,4 +31,24 @@ defmodule TainaWeb.MuralTextTest do
     assert MuralText.sentence(event, %{"ava-1" => "Carla"}) ==
              "Carla mudou o limite de armazenamento de 50 GB para 100 GB."
   end
+
+  test "collective invite creation names the use ceiling" do
+    event = %Entry{
+      tipo: "invite_created",
+      payload: %{"actor" => "ava-1", "max_uses" => 5, "role" => "morador"}
+    }
+
+    assert MuralText.sentence(event, %{"ava-1" => "Carla"}) ==
+             "Carla criou um convite coletivo para até 5 pessoas."
+  end
+
+  test "collective invite revocation stays short" do
+    event = %Entry{
+      tipo: "invite_revoked",
+      payload: %{"actor" => "ava-1", "max_uses" => 5, "role" => "morador"}
+    }
+
+    assert MuralText.sentence(event, %{"ava-1" => "Carla"}) ==
+             "Carla revogou um convite coletivo."
+  end
 end
