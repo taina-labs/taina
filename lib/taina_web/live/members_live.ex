@@ -8,18 +8,22 @@ defmodule TainaWeb.MembersLive do
 
   Lista com busca local (a lista inteira já está na memória, 50 pessoas é o
   teto do produto) e, para quem cuida (zelador), a ação "Convidar" no
-  cabeçalho e o menu de ações da pessoa. O papel de cada um aparece na meta da
-  linha ("Zelador(a), entrou em 2024", board). Convites pendentes continuam em
-  seção própria, fora da contagem de quem já entrou.
+  cabeçalho, a gestão dos convites coletivos e o menu de ações da pessoa. O
+  papel de cada um aparece na meta da linha ("Zelador(a), entrou em 2024",
+  board). Convites pendentes e convites coletivos continuam em seções
+  próprias, fora da contagem de quem já entrou.
 
-  Não há mais troca de papel nem desativação por aqui (o board as troca por
-  atos de assembleia, que chegam depois do MVP): o menu da pessoa oferta o que
-  a caixa faz hoje, gerar o link de redefinição de senha.
+  O zelador pode promover um morador ativo a zelador, com confirmação. Não há
+  rebaixamento de papel nem desativação de conta por aqui (o board troca esses
+  atos por assembleia, que chega depois do MVP): o menu da pessoa oferta o que
+  a caixa faz hoje, gerar o link de redefinição de senha e promover a
+  zelador.
   """
 
   use TainaWeb, :live_view
 
   alias Taina.Maraca
+  alias Taina.Maraca.Convite
   alias TainaWeb.InternalPath
   alias TainaWeb.Layouts
   alias TainaWeb.Time
@@ -29,7 +33,9 @@ defmodule TainaWeb.MembersLive do
   def mount(_params, _session, socket) do
     {:ok,
      socket
+     |> assign(:confirm_promote, nil)
      |> assign(:confirm_revoke, nil)
+     |> assign(:confirm_revoke_group, nil)
      |> assign(:page_title, gettext("Moradores"))
      |> assign(:query, "")
      |> assign(:reset_link, nil)
@@ -107,27 +113,70 @@ defmodule TainaWeb.MembersLive do
     end
   end
 
+  def handle_event("ask_revoke_group", %{"id" => public_id}, socket) do
+    {:noreply, assign(socket, :confirm_revoke_group, find_group_invite(socket, public_id))}
+  end
+
+  def handle_event("close_revoke_group", _params, socket) do
+    {:noreply, assign(socket, :confirm_revoke_group, nil)}
+  end
+
+  def handle_event("revoke_group", %{"id" => public_id}, socket) do
+    socket = assign(socket, :confirm_revoke_group, nil)
+
+    case Maraca.revoke_group_invite(socket.assigns.current_scope, public_id) do
+      {:ok, _convite} ->
+        {:noreply, socket |> assign_members() |> flash_info(gettext("Convite coletivo revogado."))}
+
+      {:error, _reason} ->
+        {:noreply, flash_error(socket, gettext("Não foi possível revogar o convite. Tente de novo."))}
+    end
+  end
+
+  def handle_event("ask_promote", %{"id" => public_id}, socket) do
+    {:noreply, assign(socket, :confirm_promote, find_promotable_member(socket, public_id))}
+  end
+
+  def handle_event("close_promote", _params, socket) do
+    {:noreply, assign(socket, :confirm_promote, nil)}
+  end
+
+  def handle_event("promote_member", %{"id" => public_id}, socket) do
+    socket = assign(socket, :confirm_promote, nil)
+    {:noreply, promote_zelador(socket, public_id)}
+  end
+
   defp active_member?(member), do: not is_nil(member.activated_at) and is_nil(member.deactivated_at)
 
   defp assign_members(socket) do
-    case Maraca.list_members(socket.assigns.current_scope) do
-      {:ok, all} ->
-        # Convite pendente não é morador: a lista separa quem já entrou de quem
-        # só foi convidado, cada um com as ações certas.
-        {pendings, members} = Enum.split_with(all, &invite_pending?/1)
-        members = Enum.filter(members, &active_member?/1)
+    scope = socket.assigns.current_scope
 
-        socket
-        |> assign(:load_error, false)
-        |> assign(:members, members)
-        |> assign(:pendings, pendings)
+    with {:ok, all} <- Maraca.list_members(scope),
+         {:ok, group_invites} <- load_group_invites(scope) do
+      # Convite pendente não é morador: a lista separa quem já entrou de quem
+      # só foi convidado, cada um com as ações certas.
+      {pendings, members} = Enum.split_with(all, &invite_pending?/1)
+      members = Enum.filter(members, &active_member?/1)
 
-      {:error, _reason} ->
+      socket
+      |> assign(:group_invites, group_invites)
+      |> assign(:load_error, false)
+      |> assign(:members, members)
+      |> assign(:pendings, pendings)
+    else
+      _reason ->
         socket
+        |> assign(:group_invites, [])
         |> assign(:load_error, true)
         |> assign(:members, [])
         |> assign(:pendings, [])
     end
+  end
+
+  defp load_group_invites(scope) do
+    if Maraca.zelador?(scope.ava),
+      do: Maraca.list_group_invites(scope),
+      else: {:ok, []}
   end
 
   # Zelador agindo sobre outra conta (nunca a própria) e ativa: o link de
@@ -137,14 +186,75 @@ defmodule TainaWeb.MembersLive do
     Maraca.zelador?(scope.ava) and member.id != scope.ava.id and not is_nil(member.activated_at)
   end
 
+  defp can_promote?(member, scope) do
+    Maraca.zelador?(scope.ava) and member.id != scope.ava.id and active_member?(member) and
+      Maraca.morador?(member)
+  end
+
   defp deactivated?(member), do: not is_nil(member.deactivated_at)
 
   defp display_name(member) do
     member.display_name || member.username || gettext("Convite pendente")
   end
 
+  defp find_group_invite(socket, public_id) do
+    scope = socket.assigns.current_scope
+
+    if Maraca.zelador?(scope.ava),
+      do: Enum.find(socket.assigns.group_invites, &(&1.public_id == public_id))
+  end
+
+  defp find_promotable_member(socket, public_id) do
+    scope = socket.assigns.current_scope
+
+    Enum.find(
+      socket.assigns.members,
+      &(can_promote?(&1, scope) and &1.public_id == public_id)
+    )
+  end
+
   defp flash_error(socket, message), do: Phoenix.LiveView.put_flash(socket, :error, message)
   defp flash_info(socket, message), do: Phoenix.LiveView.put_flash(socket, :info, message)
+
+  defp format_day_month(datetime), do: datetime |> Time.local_date() |> Calendar.strftime("%d/%m")
+
+  defp filter_group_invites(convites, query) do
+    needle = normalize(query)
+
+    Enum.filter(convites, fn convite ->
+      String.contains?(normalize(group_invite_title(convite)), needle)
+    end)
+  end
+
+  defp group_invite_badge_kind(convite) do
+    if Convite.active?(convite), do: "morador", else: "inactive"
+  end
+
+  defp group_invite_meta(convite) do
+    cond do
+      Convite.exhausted?(convite) ->
+        gettext("%{used} de %{max} entraram, esgotado",
+          used: convite.uses_count,
+          max: convite.max_uses
+        )
+
+      Convite.expired?(convite) ->
+        gettext("%{used} de %{max} entraram, expirado",
+          used: convite.uses_count,
+          max: convite.max_uses
+        )
+
+      true ->
+        gettext("%{used} de %{max} entraram, vale até %{date}",
+          used: convite.uses_count,
+          max: convite.max_uses,
+          date: format_day_month(convite.expires_at)
+        )
+    end
+  end
+
+  defp group_invite_title(%Convite{label: nil}), do: gettext("Convite coletivo")
+  defp group_invite_title(%Convite{label: label}), do: label
 
   defp invite_path(return_to), do: ~p"/moradores/convidar?#{[return_to: return_to]}"
 
@@ -196,6 +306,25 @@ defmodule TainaWeb.MembersLive do
       else: gettext("aguardando a pessoa aceitar")
   end
 
+  defp promote_zelador(socket, public_id) do
+    case find_promotable_member(socket, public_id) do
+      %Ava{} = member -> promote_active_member(socket, member)
+      nil -> flash_error(socket, gettext("Não foi possível promover a conta. Tente de novo."))
+    end
+  end
+
+  defp promote_active_member(socket, member) do
+    case Maraca.update_member_role(socket.assigns.current_scope, member.public_id, :zelador) do
+      {:ok, updated} ->
+        socket
+        |> assign_members()
+        |> flash_info(gettext("%{name} agora é zelador(a).", name: display_name(updated)))
+
+      {:error, _reason} ->
+        flash_error(socket, gettext("Não foi possível promover a conta. Tente de novo."))
+    end
+  end
+
   # Convite ainda não aceito: a linha existe, a pessoa ainda não entrou.
   defp role_label(:zelador), do: gettext("Zelador(a)")
   defp role_label(:morador), do: gettext("Morador(a)")
@@ -219,6 +348,7 @@ defmodule TainaWeb.MembersLive do
 
         <% members = maybe_filtered(@members, @query) %>
         <% pendings = maybe_filtered(@pendings, @query) %>
+        <% group_invites = filter_group_invites(@group_invites, @query) %>
 
         <%!-- phx-submit cobre a tecla "ir" do teclado mobile, que submete o
         form de verdade e recarregaria a página limpando a busca --%>
@@ -262,6 +392,34 @@ defmodule TainaWeb.MembersLive do
           </ul>
         </div>
 
+        <div :if={Maraca.zelador?(@current_scope.ava) and group_invites != []} class="col gap-2">
+          <p class="type-overline text-muted">{gettext("Convites coletivos")}</p>
+          <ul class="list">
+            <.list_row
+              :for={convite <- group_invites}
+              kind="person"
+              title={group_invite_title(convite)}
+              meta={group_invite_meta(convite)}
+            >
+              <:leading>
+                <.avatar name={group_invite_title(convite)} off={not Convite.active?(convite)} />
+              </:leading>
+              <:actions>
+                <.badge kind={group_invite_badge_kind(convite)}>{role_label(:morador)}</.badge>
+                <.actions_menu
+                  id={"group-invite-menu-#{convite.public_id}"}
+                  label={gettext("Ações do convite coletivo")}
+                  title={group_invite_title(convite)}
+                >
+                  <:item icon="trash" kind="danger" click={JS.push("ask_revoke_group", value: %{id: convite.public_id})}>
+                    {gettext("Revogar convite")}
+                  </:item>
+                </.actions_menu>
+              </:actions>
+            </.list_row>
+          </ul>
+        </div>
+
         <ul class="list">
           <.list_row
             :for={member <- members}
@@ -285,13 +443,20 @@ defmodule TainaWeb.MembersLive do
                 >
                   {gettext("Gerar link de redefinição de senha")}
                 </:item>
+                <:item
+                  :if={can_promote?(member, @current_scope)}
+                  icon="shield"
+                  click={JS.push("ask_promote", value: %{id: member.public_id})}
+                >
+                  {gettext("Promover a zelador")}
+                </:item>
               </.actions_menu>
             </:actions>
           </.list_row>
         </ul>
 
         <.empty_state
-          :if={members == [] and pendings == [] and not @load_error}
+          :if={members == [] and pendings == [] and group_invites == [] and not @load_error}
           icon="folder"
           title={gettext("Ninguém com esse nome")}
           body={gettext("Confira a escrita ou procure por outro nome.")}
@@ -330,6 +495,41 @@ defmodule TainaWeb.MembersLive do
         confirm_label={gettext("Revogar convite")}
         on_confirm={JS.push("revoke", value: %{id: @confirm_revoke && @confirm_revoke.public_id})}
         on_cancel={JS.push("close_confirm")}
+      />
+
+      <.dialog
+        id="confirm-revoke-group"
+        show={@confirm_revoke_group != nil}
+        kind="destructive"
+        title={gettext("Revogar este convite coletivo?")}
+        body={
+          gettext(
+            "O link deixa de funcionar na hora para novas entradas. Quem já entrou com este convite continua com a conta ativa."
+          )
+        }
+        confirm_label={gettext("Revogar convite")}
+        on_confirm={
+          JS.push("revoke_group", value: %{id: @confirm_revoke_group && @confirm_revoke_group.public_id})
+        }
+        on_cancel={JS.push("close_revoke_group")}
+      />
+
+      <.dialog
+        id="confirm-promote"
+        show={@confirm_promote != nil}
+        kind="confirm"
+        title={gettext("Promover %{name} a zelador?", name: @confirm_promote && display_name(@confirm_promote))}
+        body={
+          gettext(
+            "%{name} passa a cuidar da máquina: disco, backups e convites. Para abrir a casa de outro morador, continua precisando pedir acesso como todo mundo.",
+            name: @confirm_promote && display_name(@confirm_promote)
+          )
+        }
+        confirm_label={gettext("Promover a zelador")}
+        on_confirm={
+          JS.push("promote_member", value: %{id: @confirm_promote && @confirm_promote.public_id})
+        }
+        on_cancel={JS.push("close_promote")}
       />
     </Layouts.page>
     """

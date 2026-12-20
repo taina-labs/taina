@@ -15,6 +15,7 @@ defmodule TainaWeb.MembersLiveTest do
   import Taina.Fixtures
 
   alias Taina.Maraca
+  alias Taina.Scope
 
   setup do
     tekoa = tekoa_fixture()
@@ -93,7 +94,7 @@ defmodule TainaWeb.MembersLiveTest do
     # o board não traz troca de papel nem desativação: o menu oferta o que a
     # caixa faz hoje (e o resto da assembleia chega depois do MVP)
     assert menu =~ "Gerar link de redefinição de senha"
-    refute menu =~ "Tornar zelador(a)"
+    assert menu =~ "Promover a zelador"
     refute menu =~ "Desativar conta"
 
     html =
@@ -147,5 +148,116 @@ defmodule TainaWeb.MembersLiveTest do
 
     assert html =~ "Convite revogado."
     refute html =~ "Convites pendentes"
+  end
+
+  test "zelador promove um morador ativo com confirmação", %{
+    conn: conn,
+    tekoa: tekoa,
+    zelador: zelador,
+    member: member
+  } do
+    {:ok, lv, _html} = conn |> log_in(zelador) |> live(~p"/moradores")
+
+    menu = lv |> element("#member-menu-#{member.public_id}") |> render()
+    assert menu =~ "Promover a zelador"
+
+    html =
+      lv
+      |> element(~s(button[phx-click*="ask_promote"][phx-click*="#{member.public_id}"]))
+      |> render_click()
+
+    assert html =~ "Promover João Mendes a zelador?"
+    assert has_element?(lv, "#confirm-promote")
+
+    html = lv |> element(~S(#confirm-promote button[phx-click*="promote_member"])) |> render_click()
+
+    assert html =~ "João Mendes agora é zelador(a)."
+    assert html =~ "Zelador(a), entrou em"
+
+    assert {:ok, updated} = Maraca.get_member(Scope.new(zelador, tekoa), member.public_id)
+    assert Maraca.zelador?(updated)
+
+    menu = lv |> element("#member-menu-#{member.public_id}") |> render()
+    refute menu =~ "Promover a zelador"
+    refute menu =~ "Rebaixar"
+  end
+
+  test "morador não vê convites coletivos nem promove outra conta", %{
+    conn: conn,
+    tekoa: tekoa,
+    zelador: zelador,
+    member: member
+  } do
+    {:ok, %{convite: _convite}} = Maraca.create_group_invite(zelador, tekoa, label: "Turma")
+    other = active_ava_fixture(tekoa, %{username: "carla", display_name: "Carla"})
+
+    {:ok, lv, html} = conn |> log_in(member) |> live(~p"/moradores")
+
+    refute html =~ "Convites coletivos"
+
+    render_click(lv, "ask_promote", %{"id" => other.public_id})
+    refute has_element?(lv, "#confirm-promote")
+
+    html = render_click(lv, "promote_member", %{"id" => other.public_id})
+    refute html =~ "agora é zelador(a)"
+
+    assert {:ok, other_now} = Maraca.get_member(Scope.new(member, tekoa), other.public_id)
+    assert Maraca.morador?(other_now)
+  end
+
+  test "zelador lista os convites coletivos e revoga sem desativar quem entrou", %{
+    conn: conn,
+    tekoa: tekoa,
+    zelador: zelador
+  } do
+    {:ok, %{convite: active, token: active_token}} =
+      Maraca.create_group_invite(zelador, tekoa, label: "Turma", max_uses: 5)
+
+    {:ok, _bia} =
+      Maraca.accept_invite(active_token, %{
+        "username" => "bia",
+        "display_name" => "Bia",
+        "password" => "senhasegura123"
+      })
+
+    {:ok, %{convite: _exhausted, token: exhausted_token}} =
+      Maraca.create_group_invite(zelador, tekoa, label: "Família", max_uses: 2)
+
+    for {username, display_name} <- [{"caio", "Caio"}, {"davi", "Davi"}] do
+      {:ok, _accepted} =
+        Maraca.accept_invite(exhausted_token, %{
+          "username" => username,
+          "display_name" => display_name,
+          "password" => "senhasegura123"
+        })
+    end
+
+    {:ok, lv, html} = conn |> log_in(zelador) |> live(~p"/moradores")
+
+    assert html =~ "Convites coletivos"
+    assert html =~ "Turma"
+    assert html =~ "1 de 5 entraram, vale até"
+    assert html =~ "2 de 2 entraram, esgotado"
+    assert html =~ "Bia"
+    assert html =~ "Caio"
+    assert html =~ "Davi"
+
+    html =
+      lv
+      |> element(~s(button[phx-click*="ask_revoke_group"][phx-click*="#{active.public_id}"]))
+      |> render_click()
+
+    assert html =~ "Revogar este convite coletivo?"
+
+    html =
+      lv
+      |> element(~S(#confirm-revoke-group button.button--danger))
+      |> render_click()
+
+    assert html =~ "Convite coletivo revogado."
+    refute html =~ "Turma"
+    assert html =~ "2 de 2 entraram, esgotado"
+    assert html =~ "Bia"
+    assert html =~ "Caio"
   end
 end
