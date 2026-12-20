@@ -190,6 +190,71 @@
   background: var(--surface-default);
 }
 
+.saude-details__summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--size-touch);
+  padding: var(--space-2) var(--space-4);
+  background: var(--surface-default);
+  border: var(--border-hairline) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.saude-details__summary::-webkit-details-marker {
+  display: none;
+}
+
+.saude-details__summary:hover {
+  background: var(--surface-raised);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+}
+
+.saude-details__summary:focus-visible {
+  outline: var(--border-thick) solid var(--brand-primary);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.saude-details__chevron {
+  color: var(--text-faint);
+  flex-shrink: 0;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms ease;
+}
+
+.saude-details[open] .saude-details__chevron {
+  color: var(--text-secondary);
+  transform: rotate(90deg);
+}
+
+.saude-details__body {
+  margin-top: var(--space-3);
+}
+
+.saude-details[open] .saude-details__body {
+  animation: saude-details-in 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes saude-details-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--space-1) * -1));
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .search {
     transition: none;
@@ -201,5 +266,14 @@
 
   .sort-pills__item {
     transition: none;
+  }
+
+  .saude-details__summary,
+  .saude-details__chevron {
+    transition: none;
+  }
+
+  .saude-details[open] .saude-details__body {
+    animation: none;
   }
 }

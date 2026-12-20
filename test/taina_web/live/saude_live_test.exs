@@ -1,11 +1,11 @@
 defmodule TainaWeb.SaudeLiveTest do
   @moduledoc """
-  Tela "Saúde da comunidade" (docs/web-revamp-spec.md 6.4): quatro linhas de
-  status (ícone e palavra juntos, nunca só cor), o rodapé que diz quem cuida
-  e, para quem cuida, o passo "Fazer backup agora". Um teste por board do
-  Penpot: `morador`, `zelador` e `atenção` (os três no componente puro do
-  corpo, que decide cada linha do dado, mais os caminhos vivos na LiveView).
-  Mutando config de backup, roda sem async.
+  Tela "Saúde da comunidade" (docs/web-revamp-spec.md 6.4): linhas de status
+  com ícone e palavra juntos, nunca só cor; detalhes recolhíveis; o rodapé
+  que diz quem cuida e, para quem cuida, o passo "Fazer backup agora". Um
+  teste por board do Penpot: `morador`, `zelador` e `atenção` (os três no
+  componente puro do corpo, que decide cada linha do dado, mais os caminhos
+  vivos na LiveView). Mutando config de backup, roda sem async.
   """
 
   # This module changes global application backup configuration.
@@ -36,22 +36,59 @@ defmodule TainaWeb.SaudeLiveTest do
     }
   end
 
-  # board `morador` (componente puro: as quatro linhas em dia)
-  test "board morador: quatro linhas ok e o rodapé nomeando quem cuida", %{conn: _conn} do
+  # board `morador` (componente puro: topo enxuto e detalhes fechados)
+  test "board morador: topo enxuto, atalho clicável e o rodapé nomeando quem cuida", %{conn: _conn} do
     html = saude_body_html(zelador?: false, zeladores: ["Ana"], backup: {:ok, %{at: now(), bytes: 100}})
 
     assert html =~ "ESTADO DA NUVEM"
     assert html =~ "status-line--ok"
     assert html =~ "Backup em dia"
     assert html =~ "Espaço de sobra"
-    assert html =~ "Atualizações em dia"
-    assert html =~ "Tudo no ar"
+    assert html =~ ~S(href="/armazenamento?return_to=%2Fsaude")
 
     # o rodapé do board: quem cuida, pelo nome, e o cuidado é da máquina
     assert html =~ "Quem cuida da nuvem é Ana. Cuida da máquina, não dos arquivos."
 
     # quem não cuida não ganha o botão do backup
     refute html =~ "Fazer backup agora"
+
+    # atualização em dia e fila vazia não ocupam o topo
+    refute html =~ "Tudo no ar"
+    refute html =~ "Atualizações em dia"
+
+    # detalhes fechados por padrão para moradores
+    assert html =~ ~S(<details class="saude-details">)
+    refute html =~ ~S(<details class="saude-details" open>)
+  end
+
+  test "morador com caixa saudável lê o nome de quem cuida, mesmo com a verificação desligada", %{
+    conn: _conn
+  } do
+    html =
+      saude_body_html(
+        zelador?: false,
+        zeladores: ["Ana"],
+        backup: {:ok, %{at: now(), bytes: 100}},
+        update_status: %{running: "0.2.0", result: :check_off}
+      )
+
+    assert html =~ "Quem cuida da nuvem é Ana. Cuida da máquina, não dos arquivos."
+    refute html =~ "Vale falar com quem cuida"
+    refute html =~ "status-line--unknown"
+  end
+
+  test "atualização disponível vira uma linha de atenção no topo", %{conn: _conn} do
+    html =
+      saude_body_html(
+        zelador?: false,
+        zeladores: ["Ana"],
+        backup: {:ok, %{at: now(), bytes: 100}},
+        update_status: %{running: "0.2.0", result: {:update_available, "0.3.0"}}
+      )
+
+    assert html =~ "Atualização disponível"
+    assert html =~ ~S(status-line--attention)
+    assert html =~ "Nova versão 0.3.0 disponível."
   end
 
   # board `zelador` (componente puro: o passo de quem cuida)
@@ -62,6 +99,7 @@ defmodule TainaWeb.SaudeLiveTest do
 
     assert html =~ "Fazer backup agora"
     assert html =~ "Você cuida da nuvem. O backup é a sua parte; os arquivos continuam de cada um."
+    assert html =~ ~S(<details class="saude-details" open>)
   end
 
   # board `atenção` (componente puro: atenção e problema na mesma tela)
@@ -82,8 +120,6 @@ defmodule TainaWeb.SaudeLiveTest do
     assert html =~ ~S(status-line--problem)
     assert html =~ "Último backup falhou"
 
-    # a caixa segue no ar: o alívio vai junto do aviso
-    assert html =~ "Tudo no ar"
     assert html =~ "Vale falar com quem cuida da nuvem. Ninguém perdeu arquivo."
   end
 
@@ -103,7 +139,7 @@ defmodule TainaWeb.SaudeLiveTest do
 
     assert html =~ ~S(status-line--attention)
     assert html =~ "Disco quase cheio"
-    assert Enum.count_until(Regex.scan(~r/status-line(?:--[a-z]+)?"/, html), 5) == 4
+    assert Enum.count_until(Regex.scan(~r/status-line__title/, html), 3) == 2
   end
 
   # load error (componente puro: o contexto não falha sob demanda)
@@ -116,7 +152,7 @@ defmodule TainaWeb.SaudeLiveTest do
     refute html =~ "ESTADO DA NUVEM"
   end
 
-  test "morador lê as linhas do presente: backup ainda não houve, verificação desligada", %{
+  test "morador lê as linhas do presente: backup ainda não houve, verificação nos detalhes", %{
     conn: conn,
     morador: morador
   } do
@@ -130,9 +166,9 @@ defmodule TainaWeb.SaudeLiveTest do
     assert html =~ "status-line--attention"
     assert html =~ "Nenhum backup ainda"
 
-    # o default soberano: a verificação desligada se diz como estado
-    assert html =~ "status-line--unknown"
-    assert html =~ "Verificação desligada"
+    # o default soberano: a verificação desligada mora nos detalhes
+    assert html =~ "Verificação automática desligada."
+    refute html =~ "status-line--unknown"
 
     # com algo em atenção, a saída do morador é falar com quem cuida
     assert html =~ "Vale falar com quem cuida da nuvem. Ninguém perdeu arquivo."
@@ -284,9 +320,10 @@ defmodule TainaWeb.SaudeLiveTest do
         jobs: %{backups: 1, renditions: 2}
       )
 
+    assert html =~ "Tarefas em andamento"
+    assert html =~ "Em andamento:"
     assert html =~ "backup em andamento"
     assert html =~ "preparando 2 miniaturas"
-    assert html =~ "Em andamento:"
     assert html =~ "Backup em andamento"
     assert html =~ ~S(aria-busy="true")
     assert html =~ "disabled"
@@ -314,7 +351,7 @@ defmodule TainaWeb.SaudeLiveTest do
     end)
   end
 
-  test "rotina de backup, atalhos da caixa e detalhes de espaço e versão", %{conn: _conn} do
+  test "detalhes recolhíveis da rotina, da versão e do atalho de espaço", %{conn: _conn} do
     backup = %{
       state: :ok,
       at: now(),
@@ -333,11 +370,10 @@ defmodule TainaWeb.SaudeLiveTest do
         zelador?: false,
         zeladores: ["Ana"],
         backup: backup,
-        stats: %{used_bytes: 100 * 1024 * 1024, quota_bytes: @gb},
-        active_members_count: 3
+        stats: %{used_bytes: 100 * 1024 * 1024, quota_bytes: @gb}
       )
 
-    assert html =~ "ROTINA DE BACKUP"
+    assert html =~ "Detalhes da caixa e do backup"
     assert html =~ "Frequência"
     assert html =~ "Todo dia às 01:00"
     assert html =~ "Cópias guardadas"
@@ -345,13 +381,13 @@ defmodule TainaWeb.SaudeLiveTest do
     assert html =~ "Mantém as últimas 3 cópias"
     assert html =~ "Onde fica"
     assert html =~ "Cópia local nesta caixa, sem criptografia."
-    assert html =~ "DA CAIXA E DA COMUNIDADE"
-    assert html =~ ~S(href="/moradores")
-    assert html =~ ~S(href="/armazenamento")
-    assert html =~ ~S(href="/mural")
-    assert html =~ "3 pessoas na comunidade"
-    assert html =~ "100 MB de 1,0 GB usados"
-    assert html =~ "Versão 0.2.0 instalada."
+    assert html =~ "Versão do Tainá"
+    assert html =~ "Versão 0.2.0 instalada, em dia."
+    assert html =~ ~S(href="/armazenamento?return_to=%2Fsaude")
+    refute html =~ ~S(href="/moradores")
+    refute html =~ ~S(href="/mural")
+    refute html =~ "DA CAIXA E DA COMUNIDADE"
+    refute html =~ "ROTINA DE BACKUP"
   end
 
   defp saude_body_html(opts) do
@@ -363,8 +399,7 @@ defmodule TainaWeb.SaudeLiveTest do
         zelador?: Keyword.fetch!(opts, :zelador?),
         zeladores: Keyword.fetch!(opts, :zeladores),
         jobs: Keyword.get(opts, :jobs, %{}),
-        latest_backup_event: Keyword.get(opts, :latest_backup_event),
-        active_members_count: Keyword.get(opts, :active_members_count, 0)
+        latest_backup_event: Keyword.get(opts, :latest_backup_event)
       }
 
     render_component(&TainaWeb.SaudeLive.saude_body/1, %{load_error: false, painel: painel})

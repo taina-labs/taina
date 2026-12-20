@@ -1,7 +1,7 @@
 defmodule TainaWeb.SaudeLive do
   @moduledoc """
   Saúde da comunidade (RFC_003 seção 6, camada 2): o estado da caixa em
-  quatro linhas de status, ícone e palavra juntos, nunca só cor.
+  linhas de status com ícone e palavra juntos, nunca só cor.
 
   Boards do Penpot (docs/web-revamp-spec.md 6.4): morador
   cc1037dc-e8ab-80cc-8008-d5e1a7913c2f, zelador cc1037dc-e8ab-80cc-8008-d5e1ab4909e2,
@@ -14,11 +14,12 @@ defmodule TainaWeb.SaudeLive do
   presente, sem gráfico, sem histórico, sem exportação. Quem não cuida da
   máquina lê quem cuida (pelo nome, do Moradores); quando algo pede atenção,
   a saída é falar com quem cuida; quem cuida lê a própria parte e ganha o
-  passo "Fazer backup agora" quando o destino está configurado. A verificação
-  de atualizações é opt-in e desligada por padrão (soberana, RFC_003 D6, ver
-  `Taina.Nhaman.Update`): o mount decide só o estado barato (desligada, ou
-  "verificando") e, quando conectado, uma `Task` busca a resposta e entra por
-  `handle_info`.
+  passo "Fazer backup agora" quando o destino está configurado. A rotina de
+  backup e a versão ficam nos detalhes recolhíveis: fechados para moradores,
+  abertos para zeladores. A verificação de atualizações é opt-in e desligada
+  por padrão (soberana, RFC_003 D6, ver `Taina.Nhaman.Update`): o mount decide
+  só o estado barato (desligada, ou "verificando") e, quando conectado, uma
+  `Task` busca a resposta e entra por `handle_info`.
   """
 
   use TainaWeb, :live_view
@@ -32,7 +33,6 @@ defmodule TainaWeb.SaudeLive do
   alias TainaWeb.Saude
 
   @attention_state "attention"
-  @unknown_state "unknown"
 
   @impl true
   def mount(_params, _session, socket) do
@@ -106,7 +106,6 @@ defmodule TainaWeb.SaudeLive do
       stats = Disk.enrich_stats(stats)
       latest_backup_event = latest_backup_event(scope)
       jobs = Ybira.pending_job_counts()
-      active_members_count = Enum.count(members, &active_member?/1)
 
       socket
       |> assign(:load_error, false)
@@ -117,8 +116,7 @@ defmodule TainaWeb.SaudeLive do
         jobs: jobs,
         update_status: socket.assigns.update_status,
         zelador?: Maraca.zelador?(scope.ava),
-        zeladores: zelador_names(members),
-        active_members_count: active_members_count
+        zeladores: zelador_names(members)
       })
     else
       _error ->
@@ -126,10 +124,6 @@ defmodule TainaWeb.SaudeLive do
         |> assign(:load_error, true)
         |> assign(:painel, nil)
     end
-  end
-
-  defp active_member?(%{activated_at: activated_at, deactivated_at: deactivated_at}) do
-    not is_nil(activated_at) and is_nil(deactivated_at)
   end
 
   defp latest_backup_event(scope) do
@@ -141,15 +135,14 @@ defmodule TainaWeb.SaudeLive do
 
   # --- core puro: dados -> dados ---
 
-  # As quatro linhas do board, na ordem: backup, espaço, atualização e a
   # O botão do backup (board zelador): só para quem cuida da máquina e só
   # quando o destino está configurado - botão que não funciona é beco sem
   # saída.
   defp backup_button?(painel), do: Map.get(painel, :zelador?, false) == true and Backup.enabled?()
 
   # O modelo do corpo: nil (a carga falhou) não desenha nada além do cartão
-  # de erro; senão, as linhas, a rotina, os atalhos e o rodapé, decididos de
-  # uma vez (spec 1.3: qual estado renderizar é decisão pura do dado).
+  # de erro; senão, as linhas, os detalhes e o rodapé, decididos de uma vez
+  # (spec 1.3: qual estado renderizar é decisão pura do dado).
   defp body_model(nil), do: nil
 
   defp body_model(painel) do
@@ -162,9 +155,9 @@ defmodule TainaWeb.SaudeLive do
 
     %{
       backup_button: backup_button?(painel),
-      backup_rows: backup_rows(backup),
       backup_running?: backup_running?(jobs),
-      community_rows: community_rows(painel, stats),
+      detail_rows: detail_rows(backup, update_status),
+      details_open?: Map.get(painel, :zelador?, false) == true,
       footer: care_footer(painel, rows),
       rows: rows
     }
@@ -205,14 +198,18 @@ defmodule TainaWeb.SaudeLive do
 
   defp checking_status, do: %{running: Update.running_version(), result: :checking}
 
-  # As quatro linhas do board: backup, espaço, atualização e a caixa no ar.
+  # As linhas do topo: backup e espaço sempre; atualização e tarefas só
+  # quando há algo acionável ou ativo.
   defp saude_rows(stats, backup, latest_backup_event, update_status, jobs) do
-    [
-      backup_row(backup, latest_backup_event, jobs),
-      disk_row(stats),
-      update_row(update_status),
-      activity_row(jobs)
-    ]
+    Enum.reject(
+      [
+        backup_row(backup, latest_backup_event, jobs),
+        disk_row(stats),
+        update_alert_row(update_status),
+        active_tasks_row(jobs)
+      ],
+      &is_nil/1
+    )
   end
 
   # O status da origem decide o veredito. Um arquivo antigo no destino nao
@@ -328,7 +325,8 @@ defmodule TainaWeb.SaudeLive do
     %{
       state: if(Saude.disk_attention?(stats), do: @attention_state, else: "ok"),
       title: if(Saude.disk_attention?(stats), do: gettext("Disco quase cheio"), else: gettext("Espaço de sobra")),
-      detail: disk_detail(stats)
+      detail: disk_detail(stats),
+      navigate: ~p"/armazenamento?#{[return_to: "/saude"]}"
     }
   end
 
@@ -374,49 +372,33 @@ defmodule TainaWeb.SaudeLive do
 
   defp low_physical_disk?(_total, _free), do: false
 
-  # A verificação de atualização (opt-in, soberana): "em dia" é da caixa que
-  # verificou e está na mais recente. Os outros estados dizem o que se sabe,
-  # sem fingir - nem "em dia" quem desligou a verificação ou não conseguiu
-  # verificar agora.
-  defp update_row(update_status) do
-    result = Map.get(update_status, :result)
+  defp update_alert_row(%{result: {:update_available, latest}} = update_status) do
     version = Map.get(update_status, :running)
-    {state, title} = update_verdict(result)
-    %{state: state, title: title, detail: update_detail(result, version)}
+
+    %{
+      state: @attention_state,
+      title: gettext("Atualização disponível"),
+      detail:
+        gettext("Versão %{version} instalada. Nova versão %{latest} disponível.",
+          version: version,
+          latest: latest
+        )
+    }
   end
 
-  defp update_verdict(:up_to_date), do: {"ok", gettext("Atualizações em dia")}
-  defp update_verdict({:update_available, _latest}), do: {@attention_state, gettext("Atualização disponível")}
-  defp update_verdict(:checking), do: {@unknown_state, gettext("Verificando atualização")}
-  defp update_verdict(:check_off), do: {@unknown_state, gettext("Verificação desligada")}
-  defp update_verdict(_result), do: {@unknown_state, gettext("Verificação falhou")}
+  defp update_alert_row(_update_status), do: nil
 
-  defp update_detail(:up_to_date, version), do: gettext("Versão %{version} instalada.", version: version)
+  defp active_tasks_row(jobs) do
+    case active_jobs(jobs) do
+      [] ->
+        nil
 
-  defp update_detail({:update_available, latest}, version) do
-    gettext("Versão %{version} instalada. Nova versão %{latest} disponível.", version: version, latest: latest)
-  end
-
-  defp update_detail(:check_off, version) do
-    gettext("Versão %{version} instalada. A caixa não consulta a internet sozinha.", version: version)
-  end
-
-  defp update_detail(:checking, version), do: gettext("Versão %{version} instalada.", version: version)
-
-  defp update_detail(_result, version) do
-    gettext("Versão %{version} instalada. Não foi possível consultar agora.", version: version)
-  end
-
-  defp activity_row(jobs) do
-    %{state: "ok", title: gettext("Tudo no ar"), detail: activity_detail(jobs)}
-  end
-
-  defp activity_detail(jobs) do
-    active = active_jobs(jobs)
-
-    case active do
-      [] -> gettext("Nenhuma tarefa em andamento agora.")
-      tasks -> gettext("Em andamento: %{tasks}.", tasks: list_in_portuguese(tasks))
+      tasks ->
+        %{
+          state: "ok",
+          title: gettext("Tarefas em andamento"),
+          detail: gettext("Em andamento: %{tasks}.", tasks: list_in_portuguese(tasks))
+        }
     end
   end
 
@@ -446,12 +428,41 @@ defmodule TainaWeb.SaudeLive do
     end
   end
 
-  defp backup_rows(backup) do
+  defp detail_rows(backup, update_status) do
     [
       %{title: gettext("Frequência"), meta: frequency_meta(backup)},
       %{title: gettext("Cópias guardadas"), meta: copies_meta(backup)},
-      %{title: gettext("Onde fica"), meta: gettext("Cópia local nesta caixa, sem criptografia.")}
+      %{title: gettext("Onde fica"), meta: gettext("Cópia local nesta caixa, sem criptografia.")},
+      %{title: gettext("Versão do Tainá"), meta: version_meta(update_status)}
     ]
+  end
+
+  defp version_meta(update_status) do
+    version = Map.get(update_status, :running)
+    version_meta_for(Map.get(update_status, :result), version)
+  end
+
+  defp version_meta_for(:up_to_date, version) do
+    gettext("Versão %{version} instalada, em dia.", version: version)
+  end
+
+  defp version_meta_for({:update_available, latest}, version) do
+    gettext("Versão %{version} instalada. Nova versão %{latest} disponível.",
+      version: version,
+      latest: latest
+    )
+  end
+
+  defp version_meta_for(:check_off, version) do
+    gettext("Versão %{version} instalada. Verificação automática desligada.", version: version)
+  end
+
+  defp version_meta_for(:checking, version) do
+    gettext("Versão %{version} instalada. Verificando se há atualização.", version: version)
+  end
+
+  defp version_meta_for(_result, version) do
+    gettext("Versão %{version} instalada. Não foi possível consultar agora.", version: version)
   end
 
   defp frequency_meta(%{state: :disabled}) do
@@ -526,56 +537,6 @@ defmodule TainaWeb.SaudeLive do
 
   defp retention_text(_backup), do: nil
 
-  defp community_rows(painel, stats) do
-    active_members_count = Map.get(painel, :active_members_count, 0)
-    zeladores = Map.get(painel, :zeladores, [])
-
-    [
-      %{
-        mark: "moradores",
-        title: gettext("Moradores"),
-        meta: members_meta(active_members_count, zeladores),
-        path: ~p"/moradores"
-      },
-      %{
-        mark: "nhaman",
-        title: gettext("Armazenamento"),
-        meta: storage_meta(stats),
-        path: ~p"/armazenamento"
-      },
-      %{
-        mark: "mural",
-        title: gettext("Mural"),
-        meta: gettext("Ver histórico de eventos e backups"),
-        path: ~p"/mural"
-      }
-    ]
-  end
-
-  defp members_meta(0, _zeladores), do: gettext("Ver pessoas e quem cuida")
-
-  defp members_meta(count, zeladores) when is_integer(count) and count > 0 do
-    count_text = ngettext("1 pessoa na comunidade", "%{count} pessoas na comunidade", count)
-
-    case zeladores do
-      [] -> count_text
-      names -> count_text <> ". " <> gettext("Quem cuida: %{names}.", names: list_in_portuguese(names))
-    end
-  end
-
-  defp members_meta(_count, _zeladores), do: gettext("Ver pessoas e quem cuida")
-
-  defp storage_meta(stats) do
-    used = stat_integer(stats, :used_bytes)
-    quota = Map.get(stats, :quota_bytes)
-
-    if is_integer(quota) and quota > 0 do
-      gettext("%{used} de %{total} usados", used: format_bytes(used), total: format_bytes(quota))
-    else
-      gettext("%{used} usados", used: format_bytes(used))
-    end
-  end
-
   defp stat_integer(stats, key) do
     case Map.get(stats, key) do
       value when is_integer(value) -> value
@@ -621,27 +582,21 @@ defmodule TainaWeb.SaudeLive do
         retry_event="retry"
       />
 
-      <div :if={@saude} class="col gap-4">
-        <p class="type-overline text-muted">{gettext("ESTADO DA NUVEM")}</p>
+      <div :if={@saude} class="col gap-6">
+        <section class="col gap-4">
+          <p class="type-overline text-muted">{gettext("ESTADO DA NUVEM")}</p>
 
-        <div class="col">
-          <div :for={{row, index} <- Enum.with_index(@saude.rows)}>
-            <hr :if={index > 0} class="divider" />
-            <.status_line state={row.state} title={row.title} detail={row.detail} />
+          <div class="col">
+            <div :for={{row, index} <- Enum.with_index(@saude.rows)}>
+              <hr :if={index > 0} class="divider" />
+              <.status_line
+                state={row.state}
+                title={row.title}
+                detail={row.detail}
+                navigate={Map.get(row, :navigate)}
+              />
+            </div>
           </div>
-        </div>
-
-        <section class="col gap-3">
-          <p class="type-overline text-muted">{gettext("ROTINA DE BACKUP")}</p>
-
-          <ul class="list">
-            <.list_row
-              :for={row <- @saude.backup_rows}
-              title={row.title}
-              meta={row.meta}
-              meta_class="list-row__meta--wrap"
-            />
-          </ul>
 
           <.button
             :if={@saude.backup_button}
@@ -656,22 +611,22 @@ defmodule TainaWeb.SaudeLive do
           </.button>
         </section>
 
-        <section class="col gap-3">
-          <p class="type-overline text-muted">{gettext("DA CAIXA E DA COMUNIDADE")}</p>
-
-          <ul class="list">
-            <.list_row
-              :for={row <- @saude.community_rows}
-              kind="civic"
-              trailing="chevron"
-              title={row.title}
-              meta={row.meta}
-              navigate={row.path}
-            >
-              <:leading><.service_square mark={row.mark} /></:leading>
-            </.list_row>
-          </ul>
-        </section>
+        <details class="saude-details" open={@saude.details_open?}>
+          <summary class="saude-details__summary">
+            <span>{gettext("Detalhes da caixa e do backup")}</span>
+            <.icon name="chevron-right" size={18} class="saude-details__chevron" />
+          </summary>
+          <div class="saude-details__body">
+            <ul class="list">
+              <.list_row
+                :for={row <- @saude.detail_rows}
+                title={row.title}
+                meta={row.meta}
+                meta_class="list-row__meta--wrap"
+              />
+            </ul>
+          </div>
+        </details>
 
         <p class="type-body-sm text-secondary">{@saude.footer}</p>
       </div>
