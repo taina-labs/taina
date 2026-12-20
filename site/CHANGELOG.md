@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/taina-labs/taina/compare/site-v0.1.0...site-v0.1.1) (2026-12-20)
+
+
+### Documentation
+
+* **site:** simplify portal and clarify project status ([31701ca](https://github.com/taina-labs/taina/commit/31701caca00176a3ee1abcb3f02187d7cbea943d))
+
 ## 0.1.0 (2026-11-18)
 
 
