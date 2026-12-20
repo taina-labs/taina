@@ -55,7 +55,8 @@ const Clipboard = {
   },
 };
 
-// Navegação do visualizador de fotos: setas/Esc no teclado e swipe no touch.
+// Navegação do visualizador de fotos: setas/Esc no teclado, swipe no touch,
+// zoom por toque duplo e arrasto quando ampliado.
 function hasOpenOverlay(doc) {
   return Boolean(
     doc.querySelector(
@@ -64,65 +65,422 @@ function hasOpenOverlay(doc) {
   );
 }
 
+function clamp(value, min, max) {
+  return Math.min(Math.max(value, min), max);
+}
+
+function clampPan(tx, ty, scale, imgWidth, imgHeight, stageWidth, stageHeight) {
+  if (scale <= 1) return { x: 0, y: 0 };
+
+  const maxX = Math.max(0, (imgWidth * scale - stageWidth) / 2);
+  const maxY = Math.max(0, (imgHeight * scale - stageHeight) / 2);
+
+  return { x: clamp(tx, -maxX, maxX), y: clamp(ty, -maxY, maxY) };
+}
+
+function classifySwipe(dx, dy, startX, viewportWidth, infoOpen) {
+  // Gesto nascido na beira da tela é do navegador (voltar).
+  if (startX < 24 || startX > viewportWidth - 24) return null;
+
+  if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+    return dx > 0 ? "prev" : "next";
+  }
+
+  if (!infoOpen && dy > 72 && dy > Math.abs(dx) * 1.3) return "close";
+
+  return null;
+}
+
+function isInteractiveTarget(target) {
+  return Boolean(
+    target?.closest?.(
+      "button, a, video, input, select, textarea, .viewer__header, .viewer__dock, .viewer__drawer, .viewer__drawer-scrim, .viewer__nav, .dialog, .sheet",
+    ),
+  );
+}
+
+function isEditableElement(el) {
+  return Boolean(
+    el &&
+      (el.tagName === "INPUT" ||
+        el.tagName === "TEXTAREA" ||
+        el.tagName === "SELECT" ||
+        el.isContentEditable),
+  );
+}
+
 const ViewerNav = {
   mounted() {
+    this.scale = 1;
+    this.panX = 0;
+    this.panY = 0;
+    this.dragging = false;
+    this.justDragged = false;
+    this.dragMoved = false;
+    this.dragStartX = 0;
+    this.dragStartY = 0;
+    this.panOriginX = 0;
+    this.panOriginY = 0;
+    this.startX = null;
+    this.startY = null;
+    this.lastTapTime = 0;
+    this.lastTouchTime = 0;
+    this.tapTimer = null;
+    this.rkey = this.el.dataset.rkey || null;
+
     // Foco entra no visualizador: sem isso o Tab caminha pela tela atrás do
     // diálogo (role="dialog" aria-modal="true").
     this.el.querySelector("#viewer-close")?.focus();
+    this.centerActiveThumb(false);
 
     this.onKey = (e) => {
       if (hasOpenOverlay(document)) return;
-      // e.repeat: tecla segurada não pode spammar o servidor (cada seta é um
-      // get_file + patch).
       if (e.repeat) return;
+      if (isEditableElement(document.activeElement)) return;
+
       if (e.key === "ArrowLeft") this.pushEvent("prev", {});
       if (e.key === "ArrowRight") this.pushEvent("next", {});
-      if (e.key === "Escape") this.pushEvent("close", {});
+
+      if (
+        (e.key === "i" || e.key === "I") &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        this.el.querySelector("#viewer-info-toggle")
+      ) {
+        e.preventDefault();
+        this.pushEvent("toggle_viewer_info", {});
+      }
+
+      if (e.key === "Escape") {
+        if (this.el.classList.contains("viewer--info-open")) {
+          this.pushEvent("close_viewer_info", {});
+        } else {
+          this.pushEvent("close", {});
+        }
+      }
     };
     window.addEventListener("keydown", this.onKey);
 
-    this.startX = null;
-    this.startY = null;
-    this.el.addEventListener(
-      "touchstart",
-      (e) => {
-        if (hasOpenOverlay(document)) {
-          this.startX = null;
-          this.startY = null;
-          return;
-        }
-        this.startX = e.touches[0].clientX;
-        this.startY = e.touches[0].clientY;
-      },
-      { passive: true },
-    );
-    this.el.addEventListener(
-      "touchend",
-      (e) => {
-        if (this.startX === null || hasOpenOverlay(document)) {
-          this.startX = null;
-          this.startY = null;
-          return;
-        }
-        const dx = e.changedTouches[0].clientX - this.startX;
-        const dy = e.changedTouches[0].clientY - this.startY;
-        // Gesto nascido na beira da tela é do navegador (voltar), não nosso:
-        // no iOS/Android um swipe da borda dispara o histórico junto.
-        const fromEdge =
-          this.startX < 24 || this.startX > window.innerWidth - 24;
-        // Só gesto horizontal troca de foto; rolagem vertical não.
-        if (!fromEdge && Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) {
-          if (dx > 0) this.pushEvent("prev", {});
-          else this.pushEvent("next", {});
-        }
+    this.onTouchStart = (e) => {
+      if (
+        hasOpenOverlay(document) ||
+        e.touches.length !== 1 ||
+        isInteractiveTarget(e.target)
+      ) {
+        return;
+      }
+
+      const touch = e.touches[0];
+      this.startX = touch.clientX;
+      this.startY = touch.clientY;
+
+      if (this.scale > 1) {
+        this.dragging = true;
+        this.dragMoved = false;
+        this.dragStartX = touch.clientX;
+        this.dragStartY = touch.clientY;
+        this.panOriginX = this.panX;
+        this.panOriginY = this.panY;
+        this.el.classList.add("viewer--dragging");
+      }
+    };
+    this.el.addEventListener("touchstart", this.onTouchStart, {
+      passive: true,
+    });
+
+    this.onTouchMove = (e) => {
+      if (this.scale > 1 && this.dragging && e.touches.length === 1) {
+        e.preventDefault();
+
+        const touch = e.touches[0];
+        const dx = touch.clientX - this.dragStartX;
+        const dy = touch.clientY - this.dragStartY;
+
+        if (Math.hypot(dx, dy) > 6) this.dragMoved = true;
+
+        this.panTo(this.panOriginX + dx, this.panOriginY + dy);
+      }
+    };
+    this.el.addEventListener("touchmove", this.onTouchMove, {
+      passive: false,
+    });
+
+    this.onTouchEnd = (e) => {
+      if (this.dragging) {
+        this.dragging = false;
+        this.el.classList.remove("viewer--dragging");
+      }
+
+      if (this.startX === null || hasOpenOverlay(document)) {
         this.startX = null;
         this.startY = null;
-      },
-      { passive: true },
-    );
+        return;
+      }
+
+      const touch = e.changedTouches[0];
+      const dx = touch.clientX - this.startX;
+      const dy = touch.clientY - this.startY;
+      const startX = this.startX;
+
+      this.startX = null;
+      this.startY = null;
+      this.lastTouchTime = Date.now();
+
+      if (this.scale === 1) {
+        const infoOpen = this.el.classList.contains("viewer--info-open");
+        const action = classifySwipe(
+          dx,
+          dy,
+          startX,
+          window.innerWidth,
+          infoOpen,
+        );
+
+        if (action) {
+          clearTimeout(this.tapTimer);
+          this.tapTimer = null;
+          this.lastTapTime = 0;
+          this.pushEvent(action, {});
+          return;
+        }
+      }
+
+      if (
+        !this.dragMoved &&
+        Math.hypot(dx, dy) < 12 &&
+        !isInteractiveTarget(e.target)
+      ) {
+        const now = Date.now();
+
+        if (now - this.lastTapTime < 280) {
+          clearTimeout(this.tapTimer);
+          this.tapTimer = null;
+          this.lastTapTime = 0;
+
+          if (this.mediaEl()) this.toggleZoom();
+        } else {
+          this.lastTapTime = now;
+          clearTimeout(this.tapTimer);
+          this.tapTimer = setTimeout(() => {
+            this.tapTimer = null;
+            if (this.scale === 1) this.toggleChrome();
+          }, 250);
+        }
+      }
+
+      this.dragMoved = false;
+    };
+    this.el.addEventListener("touchend", this.onTouchEnd, { passive: true });
+
+    this.onMouseDown = (e) => {
+      if (
+        this.scale > 1 &&
+        e.button === 0 &&
+        !isInteractiveTarget(e.target)
+      ) {
+        e.preventDefault();
+        this.dragging = true;
+        this.dragMoved = false;
+        this.dragStartX = e.clientX;
+        this.dragStartY = e.clientY;
+        this.panOriginX = this.panX;
+        this.panOriginY = this.panY;
+        this.el.classList.add("viewer--dragging");
+      }
+    };
+    this.el.addEventListener("mousedown", this.onMouseDown);
+
+    this.onMouseMove = (e) => {
+      if (this.dragging && this.scale > 1) {
+        const dx = e.clientX - this.dragStartX;
+        const dy = e.clientY - this.dragStartY;
+
+        if (Math.hypot(dx, dy) > 4) this.dragMoved = true;
+
+        this.panTo(this.panOriginX + dx, this.panOriginY + dy);
+      }
+    };
+    window.addEventListener("mousemove", this.onMouseMove);
+
+    this.onMouseUp = () => {
+      if (this.dragging) {
+        this.dragging = false;
+        this.el.classList.remove("viewer--dragging");
+
+        if (this.dragMoved) {
+          this.justDragged = true;
+          setTimeout(() => {
+            this.justDragged = false;
+          }, 50);
+        }
+
+        this.dragMoved = false;
+      }
+    };
+    window.addEventListener("mouseup", this.onMouseUp);
+
+    this.onClick = (e) => {
+      if (
+        Date.now() - this.lastTouchTime < 500 ||
+        this.justDragged ||
+        hasOpenOverlay(document) ||
+        isInteractiveTarget(e.target)
+      ) {
+        return;
+      }
+
+      if (e.detail === 1 && this.scale === 1) {
+        clearTimeout(this.tapTimer);
+        this.tapTimer = setTimeout(() => {
+          this.tapTimer = null;
+          if (this.scale === 1) this.toggleChrome();
+        }, 240);
+      }
+    };
+    this.el.addEventListener("click", this.onClick);
+
+    this.onDblClick = (e) => {
+      if (
+        Date.now() - this.lastTouchTime < 500 ||
+        hasOpenOverlay(document) ||
+        isInteractiveTarget(e.target)
+      ) {
+        return;
+      }
+
+      clearTimeout(this.tapTimer);
+      this.tapTimer = null;
+
+      if (this.mediaEl()) this.toggleZoom();
+    };
+    this.el.addEventListener("dblclick", this.onDblClick);
   },
+
+  updated() {
+    const nextRkey = this.el.dataset.rkey || null;
+
+    if (nextRkey !== this.rkey) {
+      this.rkey = nextRkey;
+      this.resetZoom();
+      this.centerActiveThumb(true);
+    } else if (this.scale > 1) {
+      this.el.classList.add("viewer--zoomed");
+      this.applyTransform();
+    }
+
+    if (this.el.classList.contains("viewer--info-open")) {
+      this.el.classList.remove("viewer--chrome-hidden");
+    }
+  },
+
   destroyed() {
+    clearTimeout(this.tapTimer);
     window.removeEventListener("keydown", this.onKey);
+    window.removeEventListener("mousemove", this.onMouseMove);
+    window.removeEventListener("mouseup", this.onMouseUp);
+    this.el.removeEventListener("touchstart", this.onTouchStart);
+    this.el.removeEventListener("touchmove", this.onTouchMove);
+    this.el.removeEventListener("touchend", this.onTouchEnd);
+    this.el.removeEventListener("mousedown", this.onMouseDown);
+    this.el.removeEventListener("click", this.onClick);
+    this.el.removeEventListener("dblclick", this.onDblClick);
+  },
+
+  mediaEl() {
+    return this.el.querySelector("img.viewer__media");
+  },
+
+  stageEl() {
+    return this.el.querySelector(".viewer__stage");
+  },
+
+  panTo(tx, ty) {
+    const img = this.mediaEl();
+    const stage = this.stageEl();
+    if (!img || !stage) return;
+
+    const { x, y } = clampPan(
+      tx,
+      ty,
+      this.scale,
+      img.offsetWidth,
+      img.offsetHeight,
+      stage.clientWidth,
+      stage.clientHeight,
+    );
+
+    this.panX = x;
+    this.panY = y;
+    this.applyTransform();
+  },
+
+  applyTransform() {
+    const img = this.mediaEl();
+    if (!img) return;
+
+    img.style.transform =
+      this.scale === 1
+        ? ""
+        : `translate3d(${this.panX}px, ${this.panY}px, 0) scale(${this.scale})`;
+  },
+
+  setChromeHidden(hidden) {
+    if (
+      hidden &&
+      (this.el.classList.contains("viewer--info-open") ||
+        hasOpenOverlay(document))
+    ) {
+      return;
+    }
+
+    this.el.classList.toggle("viewer--chrome-hidden", Boolean(hidden));
+  },
+
+  toggleChrome() {
+    this.setChromeHidden(!this.el.classList.contains("viewer--chrome-hidden"));
+  },
+
+  toggleZoom() {
+    if (!this.mediaEl()) return;
+
+    if (this.scale === 1) {
+      this.scale = 2;
+      this.panX = 0;
+      this.panY = 0;
+      this.el.classList.add("viewer--zoomed");
+      this.setChromeHidden(true);
+      this.applyTransform();
+    } else {
+      this.resetZoom();
+      this.setChromeHidden(false);
+    }
+  },
+
+  resetZoom() {
+    this.scale = 1;
+    this.panX = 0;
+    this.panY = 0;
+    this.dragging = false;
+    this.el.classList.remove("viewer--zoomed", "viewer--dragging");
+    this.applyTransform();
+  },
+
+  centerActiveThumb(smooth) {
+    const thumb = this.el.querySelector(
+      "#viewer-filmstrip .viewer__thumb--active",
+    );
+    if (!thumb) return;
+
+    const reduced = window.matchMedia?.(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+
+    thumb.scrollIntoView({
+      inline: "center",
+      block: "nearest",
+      behavior: smooth && !reduced ? "smooth" : "auto",
+    });
   },
 };
 

@@ -31,12 +31,13 @@ defmodule TainaWeb.UI.Media do
 
   @doc """
   Visualizador fullscreen (Penpot: Viewer, 3fd18cd2-90f8-80f3-8008-d5c33aeff2fa):
-  a foto ocupa a tela, com fechar, anterior/próxima e a legenda do board
-  ("Nome, data, na praça" + "3 de 24"). `ViewerNav` cuida de teclado/swipe;
-  o servidor decide (eventos `prev`/`next`/`close` da tela).
+  canvas escuro sem bordas, cabeçalho flutuante com data, hora, zona e
+  contador, faixa de miniaturas e barra de ações ao alcance do polegar.
+  `ViewerNav` cuida de teclado, swipe, zoom e arrasto; o servidor decide os
+  eventos `prev`/`next`/`close`.
 
-  O slot opcional `:actions` renderiza as ações no canto direito do cabeçalho
-  (baixar, menu de ações); sem o slot, o cabeçalho mostra só o fechar.
+  A gaveta de detalhes e o slot opcional `:actions` são controlados pela
+  tela. Sem ações, a doca mostra só a faixa de miniaturas.
 
   Os caminhos (arquivo, thumb `md`, link do FullSwap) são construídos pela
   tela com `~p`/`url` - nada de URL mágica aqui.
@@ -49,6 +50,9 @@ defmodule TainaWeb.UI.Media do
         link={url(~p"/files/\#{@current.rkey}")}
         src={~p"/files/\#{@current.rkey}"}
         src_md={~p"/files/\#{@current.rkey}/thumbnail/md"}
+        metadata={@viewer_meta}
+        info_open={@viewer_info_open}
+        details_href={~p"/documentos/\#{@current.rkey}"}
       >
         <:actions>
           <button type="button">Baixar</button>
@@ -61,45 +65,78 @@ defmodule TainaWeb.UI.Media do
   attr :link, :string, required: true, doc: "URL absoluta do arquivo original (FullSwap)"
   attr :src, :string, required: true, doc: "URL do original (vídeo)"
   attr :src_md, :string, required: true, doc: "URL da rendição md (viewer carrega ela primeiro)"
+  attr :metadata, :map, default: %{}, doc: "metadados da foto ou vídeo (width, height, duration_seconds)"
+  attr :info_open, :boolean, default: false, doc: "abre a gaveta de detalhes do item"
+  attr :details_href, :string, default: nil, doc: "caminho para abrir o item em Documentos"
   attr :rest, :global
-  slot :actions, doc: "acoes no canto direito do cabecalho do visualizador"
+  slot :actions, doc: "ações na barra inferior do visualizador"
 
   def viewer(assigns) do
+    timestamp = viewer_timestamp(assigns.file)
+
+    assigns =
+      assigns
+      |> assign(:date_label, format_viewer_date(timestamp))
+      |> assign(:details_date, format_viewer_datetime(timestamp))
+      |> assign(:dimensions, format_dimensions(assigns.metadata))
+      |> assign(
+        :duration,
+        if(video?(assigns.file),
+          do: format_duration(Map.get(assigns.metadata, "duration_seconds"))
+        )
+      )
+      |> assign(:has_filmstrip, Enum.count_until(assigns.photo_ids, 2) > 1)
+      |> assign(:index, viewer_index(assigns.photo_ids, assigns.file))
+      |> assign(:is_video, video?(assigns.file))
+      |> assign(:time_label, format_viewer_time(timestamp))
+      |> assign(:total, length(assigns.photo_ids))
+      |> assign(:zona_label, viewer_zona(assigns.zona))
+      |> assign(:zona_title, viewer_zona_title(assigns.zona))
+
     ~H"""
     <div
       id="viewer"
-      class="viewer"
+      class={["viewer", @info_open && "viewer--info-open"]}
       role="dialog"
       aria-modal="true"
       aria-label={gettext("Visualizador de fotos")}
+      data-rkey={@file.rkey}
       phx-hook="ViewerNav"
       {@rest}
     >
-      <header class="row between gap-2 p-4">
-        <.icon_button name="close" label={gettext("Fechar")} id="viewer-close" phx-click="close" />
-        <div :if={@actions != []} class="viewer__actions row gap-1">
-          {render_slot(@actions)}
+      <header class="viewer__header">
+        <.icon_button
+          name="chevron-left"
+          label={gettext("Voltar")}
+          id="viewer-close"
+          phx-click="close"
+        />
+        <div class="viewer__meta">
+          <span class="viewer__date truncate">{@date_label}</span>
+          <span class="viewer__submeta">
+            <span :if={@time_label != ""}>{@time_label}</span>
+            <span class={["viewer__zone", "viewer__zone--#{@zona}"]}>{@zona_label}</span>
+          </span>
         </div>
+        <span :if={@total > 0} class="viewer__counter">
+          {gettext("%{index} de %{total}", index: @index, total: @total)}
+        </span>
       </header>
 
-      <div class="viewer__stage">
-        <video
-          :if={video?(@file)}
-          controls
-          preload="metadata"
-          playsinline
-          src={@src}
-        ></video>
+      <div class={["viewer__stage", @is_video && "viewer__stage--video"]}>
+        <video :if={@is_video} controls preload="metadata" playsinline src={@src}></video>
         <img
-          :if={!video?(@file)}
+          :if={!@is_video}
           id="viewer-full-swap"
+          class="viewer__media"
           phx-hook="FullSwap"
           src={@src_md}
           data-full={full_swap?(@file) && @link}
           alt={@file.nome}
+          draggable="false"
         />
         <button
-          :if={length(@photo_ids) > 1}
+          :if={@has_filmstrip}
           type="button"
           class="viewer__nav viewer__nav--prev"
           phx-click="prev"
@@ -108,7 +145,7 @@ defmodule TainaWeb.UI.Media do
           <.icon name="chevron-left" size={28} />
         </button>
         <button
-          :if={length(@photo_ids) > 1}
+          :if={@has_filmstrip}
           type="button"
           class="viewer__nav viewer__nav--next"
           phx-click="next"
@@ -118,15 +155,158 @@ defmodule TainaWeb.UI.Media do
         </button>
       </div>
 
-      <div class="viewer__caption row between gap-3">
-        <span class="truncate">{viewer_caption(@file, @zona)}</span>
-        <span class="text-muted">
-          {gettext("%{index} de %{total}", index: viewer_index(@photo_ids, @file), total: length(@photo_ids))}
-        </span>
+      <div :if={@has_filmstrip or @actions != []} class="viewer__dock">
+        <nav
+          :if={@has_filmstrip}
+          id="viewer-filmstrip"
+          class="viewer__filmstrip"
+          aria-label={gettext("Miniaturas da galeria")}
+        >
+          <.link
+            :for={rkey <- @photo_ids}
+            patch={~p"/galeria/#{rkey}"}
+            class={["viewer__thumb", rkey == @file.rkey && "viewer__thumb--active"]}
+            aria-current={if rkey == @file.rkey, do: "true"}
+            aria-label={gettext("Abrir item")}
+          >
+            <img src={~p"/files/#{rkey}/thumbnail/sm"} alt="" loading="lazy" draggable="false" />
+          </.link>
+        </nav>
+        <div :if={@actions != []} class="viewer__actions">
+          {render_slot(@actions)}
+        </div>
       </div>
+
+      <div
+        :if={@info_open}
+        class="viewer__drawer-scrim"
+        phx-click="close_viewer_info"
+        aria-hidden="true"
+      >
+      </div>
+
+      <aside
+        :if={@info_open}
+        id="viewer-details"
+        class="viewer__drawer"
+        aria-label={gettext("Detalhes do arquivo")}
+      >
+        <div class="viewer__drawer-head">
+          <h2 class="viewer__drawer-title type-h3 truncate">{@file.nome}</h2>
+          <.icon_button
+            id="viewer-info-close"
+            name="close"
+            label={gettext("Fechar detalhes")}
+            phx-click="close_viewer_info"
+          />
+        </div>
+
+        <dl class="viewer__details-list">
+          <div class="viewer__detail-row">
+            <dt>{gettext("Data")}</dt>
+            <dd>{@details_date}</dd>
+          </div>
+          <div class="viewer__detail-row">
+            <dt>{gettext("Onde")}</dt>
+            <dd>{@zona_title}</dd>
+          </div>
+          <div class="viewer__detail-row">
+            <dt>{gettext("Tamanho")}</dt>
+            <dd>{format_bytes(@file.tamanho)}</dd>
+          </div>
+          <div :if={@dimensions} class="viewer__detail-row">
+            <dt>{gettext("Dimensões")}</dt>
+            <dd>{@dimensions}</dd>
+          </div>
+          <div :if={@duration} class="viewer__detail-row">
+            <dt>{gettext("Duração")}</dt>
+            <dd>{@duration}</dd>
+          </div>
+        </dl>
+
+        <div :if={@details_href} class="viewer__drawer-foot">
+          <.button id="viewer-open-documents" kind="secondary" size="md" navigate={@details_href}>
+            {gettext("Abrir em Documentos")}
+          </.button>
+        </div>
+      </aside>
     </div>
     """
   end
+
+  defp viewer_timestamp(file), do: Map.get(file, :effective_at) || Map.get(file, :inserted_at)
+
+  defp format_viewer_date(%{day: day, month: month, year: year}) do
+    gettext("%{day} de %{month} de %{year}", day: day, month: month_name(month), year: year)
+  end
+
+  defp format_viewer_date(_timestamp), do: ""
+
+  defp format_viewer_datetime(timestamp) do
+    date = format_viewer_date(timestamp)
+    time = format_viewer_time(timestamp)
+
+    if date != "" and time != "" do
+      "#{date}, #{time}"
+    else
+      date
+    end
+  end
+
+  defp format_viewer_time(%{hour: hour, minute: minute}) when is_integer(hour) and is_integer(minute) do
+    "#{pad_two(hour)}:#{pad_two(minute)}"
+  end
+
+  defp format_viewer_time(_timestamp), do: ""
+
+  defp format_dimensions(%{} = metadata) do
+    width = Map.get(metadata, "width")
+    height = Map.get(metadata, "height")
+
+    if is_integer(width) and width > 0 and is_integer(height) and height > 0 do
+      "#{width} x #{height}"
+    end
+  end
+
+  defp format_dimensions(_metadata), do: nil
+
+  defp format_duration(seconds) when is_number(seconds) and seconds >= 0 do
+    total = trunc(Float.round(seconds / 1))
+    hours = div(total, 3600)
+    minutes = div(rem(total, 3600), 60)
+    secs = rem(total, 60)
+
+    if hours > 0 do
+      "#{hours}:#{pad_two(minutes)}:#{pad_two(secs)}"
+    else
+      "#{minutes}:#{pad_two(secs)}"
+    end
+  end
+
+  defp format_duration(_seconds), do: nil
+
+  defp pad_two(value), do: String.pad_leading(Integer.to_string(value), 2, "0")
+
+  defp month_name(1), do: gettext("janeiro")
+  defp month_name(2), do: gettext("fevereiro")
+  defp month_name(3), do: gettext("março")
+  defp month_name(4), do: gettext("abril")
+  defp month_name(5), do: gettext("maio")
+  defp month_name(6), do: gettext("junho")
+  defp month_name(7), do: gettext("julho")
+  defp month_name(8), do: gettext("agosto")
+  defp month_name(9), do: gettext("setembro")
+  defp month_name(10), do: gettext("outubro")
+  defp month_name(11), do: gettext("novembro")
+  defp month_name(12), do: gettext("dezembro")
+
+  defp viewer_zona(:praca), do: gettext("na praça")
+  defp viewer_zona(:casa), do: gettext("na casa")
+
+  defp viewer_zona_title(:praca), do: gettext("Na praça")
+  defp viewer_zona_title(:casa), do: gettext("Na casa")
+
+  defp viewer_index(ids, %{rkey: id}), do: (Enum.find_index(ids, &(&1 == id)) || 0) + 1
 
   # Troca progressiva: o `md` carrega primeiro e o original entra por baixo
   # (hook `FullSwap`), só quando o tamanho cabe no orçamento do Pi; arquivo
@@ -154,28 +334,9 @@ defmodule TainaWeb.UI.Media do
 
   defp full_swap?(%{tamanho: bytes}), do: bytes <= @full_swap_cap_bytes
 
-  # Legenda do board: "Nome, 12/06/2026, na praça".
-  # A data do visualizador vem do upload (o kernel nao carrega os metadados
-  # de rendicao); a linha do tempo agrupa pela data efetiva, resolvida na
-  # consulta do Jaci.
-  defp photo_date(file) do
-    file.inserted_at
-    |> NaiveDateTime.to_date()
-    |> Calendar.strftime("%d/%m/%Y")
-  end
-
   defp video?(%{mime: mime}), do: String.starts_with?(mime, "video/")
 
-  defp viewer_caption(file, zona) do
-    "#{file.nome}, #{photo_date(file)}, #{viewer_zona(zona)}"
-  end
-
   # ---------- Dropzone ----------
-
-  defp viewer_index(ids, %{rkey: id}), do: (Enum.find_index(ids, &(&1 == id)) || 0) + 1
-
-  defp viewer_zona(:praca), do: gettext("na praça")
-  defp viewer_zona(:casa), do: gettext("na casa")
 
   @doc """
   Caixa de envio (Penpot: Dropzone, State idle/drag/uploading/error-cota/

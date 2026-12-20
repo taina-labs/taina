@@ -208,6 +208,10 @@
   --gap-photo: 2px;
   --size-badge: 24px;
   --size-progress: 6px;
+  --blur-chrome: 16px;
+  --size-viewer-thumb: 40px;
+  --size-viewer-thumb-active: 48px;
+  --size-viewer-bar-clear: 120px;
 
   /* preenchimento dos campos de formulario (night-800 translucido) */
   --field-bg: rgb(15 23 41 / 0.6);

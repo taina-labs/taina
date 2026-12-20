@@ -391,7 +391,7 @@ defmodule TainaWeb.GalleryLiveTest do
   end
 
   describe "ações do visualizador" do
-    test "nao-dono em foto da praca ve baixar e detalhes, sem ações de dono", %{
+    test "não-dono em foto da praça vê baixar e detalhes, sem ações de dono", %{
       conn: conn,
       scope: scope,
       first: first
@@ -402,16 +402,23 @@ defmodule TainaWeb.GalleryLiveTest do
       {:ok, lv, _html} = conn |> log_in(outra) |> live(~p"/galeria/#{first.rkey}")
 
       assert has_element?(lv, ~s(#viewer-download[href="/files/#{first.rkey}"][download]))
+      assert has_element?(lv, ".viewer__header .viewer__zone--praca", "na praça")
+      assert has_element?(lv, "#viewer-info-toggle")
+
+      refute has_element?(lv, "#viewer-publish")
+      refute has_element?(lv, "#viewer-unpublish")
+      refute has_element?(lv, "#viewer-delete")
+
+      lv |> element("#viewer-info-toggle") |> render_click()
+
+      assert has_element?(lv, "#viewer-details")
+      assert has_element?(lv, "#viewer-details .viewer__drawer-title", "primeira.jpg")
 
       assert has_element?(
                lv,
-               ~s(#viewer-actions-#{first.rkey}-panel a[href="/documentos/#{first.rkey}"]),
-               "Ver detalhes"
+               ~s(#viewer-open-documents[href="/documentos/#{first.rkey}"]),
+               "Abrir em Documentos"
              )
-
-      refute has_element?(lv, "#viewer-actions-#{first.rkey}-panel", "Publicar na praça")
-      refute has_element?(lv, "#viewer-actions-#{first.rkey}-panel", "Voltar para a casa")
-      refute has_element?(lv, "#viewer-actions-#{first.rkey}-panel", "Remover")
     end
 
     test "dono em Tudo publica e volta para a casa sem sair da foto", %{
@@ -421,10 +428,11 @@ defmodule TainaWeb.GalleryLiveTest do
     } do
       {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/galeria/#{first.rkey}")
 
-      assert has_element?(lv, "#viewer-actions-#{first.rkey}-panel", "Publicar na praça")
-      refute has_element?(lv, "#viewer-actions-#{first.rkey}-panel", "Voltar para a casa")
+      assert has_element?(lv, "#viewer-publish")
+      refute has_element?(lv, "#viewer-unpublish")
+      assert has_element?(lv, ".viewer__zone--casa", "na casa")
 
-      render_click(lv, "ask_viewer_publish")
+      lv |> element("#viewer-publish") |> render_click()
 
       assert has_element?(lv, "#viewer-confirm-publish")
       assert has_element?(lv, "#viewer-confirm-publish .dialog__title", "Publicar na praça?")
@@ -433,16 +441,16 @@ defmodule TainaWeb.GalleryLiveTest do
 
       assert render(lv) =~ "Publicado na praça."
       assert has_element?(lv, "#viewer-full-swap")
-      assert has_element?(lv, ".viewer__caption", "na praça")
-      assert has_element?(lv, "#viewer-actions-#{first.rkey}-panel", "Voltar para a casa")
-      refute has_element?(lv, "#viewer-actions-#{first.rkey}-panel", "Publicar na praça")
+      assert has_element?(lv, ".viewer__zone--praca", "na praça")
+      assert has_element?(lv, "#viewer-unpublish")
+      refute has_element?(lv, "#viewer-publish")
 
-      render_click(lv, "viewer_unpublish")
+      lv |> element("#viewer-unpublish") |> render_click()
 
       assert render(lv) =~ "Tirado da praça."
-      assert has_element?(lv, ".viewer__caption", "na casa")
-      assert has_element?(lv, "#viewer-actions-#{first.rkey}-panel", "Publicar na praça")
-      refute has_element?(lv, "#viewer-actions-#{first.rkey}-panel", "Voltar para a casa")
+      assert has_element?(lv, ".viewer__zone--casa", "na casa")
+      assert has_element?(lv, "#viewer-publish")
+      refute has_element?(lv, "#viewer-unpublish")
     end
 
     test "dono filtrando a casa publica e avança para a próxima foto da casa", %{
@@ -460,7 +468,7 @@ defmodule TainaWeb.GalleryLiveTest do
       render_click(lv, "confirm_viewer_publish")
 
       assert_patch(lv, ~p"/galeria/#{first.rkey}")
-      assert has_element?(lv, ".viewer__caption", "primeira.jpg")
+      assert has_element?(lv, ~S(img#viewer-full-swap[alt="primeira.jpg"]))
     end
 
     test "dono filtrando a casa e publicando a última foto fecha para a casa", %{
@@ -528,7 +536,7 @@ defmodule TainaWeb.GalleryLiveTest do
       render_click(lv, "confirm_viewer_delete")
 
       assert_patch(lv, ~p"/galeria/#{first.rkey}")
-      assert has_element?(lv, ".viewer__caption", "primeira.jpg")
+      assert has_element?(lv, ~S(img#viewer-full-swap[alt="primeira.jpg"]))
       assert render(lv) =~ "Arquivo movido para a lixeira."
 
       render_click(lv, "ask_viewer_delete")
@@ -536,6 +544,92 @@ defmodule TainaWeb.GalleryLiveTest do
 
       assert_patch(lv, ~p"/galeria")
       refute has_element?(lv, "#viewer")
+    end
+
+    test "gaveta de detalhes abre e fecha, com metadados e link para Documentos", %{
+      conn: conn,
+      ava: ava,
+      scope: scope,
+      first: first
+    } do
+      metadata = %{"width" => 1280, "height" => 720}
+
+      assert {:ok, %Photo{}} =
+               Repo.with_tekoa(scope.tekoa.public_id, fn ->
+                 %Photo{file_id: first.id}
+                 |> Photo.changeset(%{metadata: metadata})
+                 |> Repo.insert(
+                   on_conflict: [
+                     set: [
+                       metadata: metadata,
+                       updated_at: DateTime.truncate(DateTime.utc_now(), :second)
+                     ]
+                   ],
+                   conflict_target: :file_id
+                 )
+               end)
+
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/galeria/#{first.rkey}")
+
+      assert has_element?(lv, "#viewer-info-toggle")
+
+      lv |> element("#viewer-info-toggle") |> render_click()
+
+      assert has_element?(lv, "#viewer-details")
+      assert has_element?(lv, "#viewer-details .viewer__drawer-title", "primeira.jpg")
+
+      html = render(lv)
+      assert html =~ "Tamanho"
+      assert html =~ "817 B"
+      assert html =~ "1280 x 720"
+
+      assert has_element?(
+               lv,
+               ~s(#viewer-open-documents[href="/documentos/#{first.rkey}"]),
+               "Abrir em Documentos"
+             )
+
+      lv |> element("#viewer-info-close") |> render_click()
+
+      refute has_element?(lv, "#viewer-details")
+    end
+
+    test "filmstrip marca a foto ativa e troca direto ao clicar em outra", %{
+      conn: conn,
+      ava: ava,
+      first: first,
+      second: second
+    } do
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/galeria")
+
+      lv |> element(~s(a[href="/galeria/#{second.rkey}"])) |> render_click()
+      assert_patch(lv, ~p"/galeria/#{second.rkey}")
+
+      assert has_element?(lv, "#viewer-filmstrip")
+
+      assert has_element?(
+               lv,
+               ~s(#viewer-filmstrip a[href="/galeria/#{second.rkey}"].viewer__thumb--active[aria-current="true"])
+             )
+
+      refute has_element?(
+               lv,
+               ~s(#viewer-filmstrip a[href="/galeria/#{first.rkey}"].viewer__thumb--active)
+             )
+
+      lv |> element(~s(#viewer-filmstrip a[href="/galeria/#{first.rkey}"])) |> render_click()
+
+      assert_patch(lv, ~p"/galeria/#{first.rkey}")
+
+      assert has_element?(
+               lv,
+               ~s(#viewer-filmstrip a[href="/galeria/#{first.rkey}"].viewer__thumb--active[aria-current="true"])
+             )
+
+      refute has_element?(
+               lv,
+               ~s(#viewer-filmstrip a[href="/galeria/#{second.rkey}"].viewer__thumb--active)
+             )
     end
   end
 

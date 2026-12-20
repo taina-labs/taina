@@ -21,6 +21,9 @@ defmodule TainaWeb.UI.MediaTest do
       link="/files/abc"
       src="/files/abc"
       src_md="/files/abc/thumbnail/md"
+      metadata={@metadata}
+      info_open={@info_open}
+      details_href={@details_href}
     />
     """
   end
@@ -34,6 +37,9 @@ defmodule TainaWeb.UI.MediaTest do
       link="/files/abc"
       src="/files/abc"
       src_md="/files/abc/thumbnail/md"
+      metadata={@metadata}
+      info_open={@info_open}
+      details_href={@details_href}
     >
       <:actions>
         <button id="test-viewer-action" type="button">Baixar</button>
@@ -93,7 +99,10 @@ defmodule TainaWeb.UI.MediaTest do
         zona: :casa,
         link: "/files/abc",
         src: "/files/abc",
-        src_md: "/files/abc/thumbnail/md"
+        src_md: "/files/abc/thumbnail/md",
+        metadata: %{},
+        info_open: false,
+        details_href: nil
       })
 
     render_component(&viewer_component/1, assigns)
@@ -114,16 +123,19 @@ defmodule TainaWeb.UI.MediaTest do
 
   # ---------- Viewer ----------
 
-  test "viewer: dialog fullscreen com ViewerNav, legenda e contador" do
+  test "viewer: dialog fullscreen com ViewerNav, data, hora, zona e contador" do
     html = viewer_html()
 
-    assert html =~ ~S(class="viewer")
+    assert html =~ ~S(id="viewer")
     assert html =~ ~S(role="dialog")
     assert html =~ ~S(aria-modal="true")
     assert html =~ ~S(aria-label="Visualizador de fotos")
     assert html =~ ~S(phx-hook="ViewerNav")
+    assert html =~ ~S(data-rkey="abc")
     assert html =~ "trilha-da-praia.jpg"
-    assert html =~ "04/10/2026"
+    assert html =~ "4 de outubro de 2026"
+    assert html =~ "00:00"
+    assert html =~ "na casa"
     assert html =~ "2 de 2"
   end
 
@@ -131,32 +143,88 @@ defmodule TainaWeb.UI.MediaTest do
     assert viewer_html() =~ ~S(id="viewer")
   end
 
-  test "viewer: FECHAR no cabeçalho, sem barra de ações" do
+  test "viewer: Voltar no cabeçalho, sem barra de ações" do
     html = viewer_html()
 
-    assert html =~ ~S(aria-label="Fechar")
+    assert html =~ ~S(aria-label="Voltar")
     assert html =~ ~S(phx-click="close")
     assert html =~ ~S(id="viewer-close")
 
     # o board não tem ações no visualizador: elas moram em /documentos/:id
     refute html =~ "viewer__actions"
-    refute html =~ ~S(id="viewer-copy-link")
   end
 
-  test "viewer: legenda do board traz nome, data e zona" do
+  test "viewer: cabeçalho traz a zona da praça" do
     html = viewer_html(zona: :praca)
 
-    assert html =~ "trilha-da-praia.jpg, 04/10/2026, na praça"
-    assert html =~ "2 de 2"
+    assert html =~ ~S(class="viewer__zone viewer__zone--praca")
+    assert html =~ "na praça"
   end
 
-  test "viewer: slot :actions rende as ações no cabeçalho" do
-    assigns = %{file: @viewer_file, photo_ids: ["bcd", "abc"], zona: :casa}
+  test "viewer: slot :actions rende as ações na doca inferior" do
+    assigns = %{
+      file: @viewer_file,
+      photo_ids: ["bcd", "abc"],
+      zona: :casa,
+      metadata: %{},
+      info_open: false,
+      details_href: nil
+    }
+
     html = render_component(&viewer_with_actions_component/1, assigns)
 
-    assert html =~ "viewer__actions"
+    assert html =~ ~S(class="viewer__dock")
+    assert html =~ ~S(class="viewer__actions")
     assert html =~ ~S(id="test-viewer-action")
     assert html =~ "Baixar"
+  end
+
+  test "viewer: filmstrip aparece só com mais de uma foto" do
+    solo = viewer_html(photo_ids: ["abc"])
+
+    refute solo =~ ~S(id="viewer-filmstrip")
+
+    par = viewer_html()
+
+    assert par =~ ~S(id="viewer-filmstrip")
+    assert par =~ "viewer__thumb--active"
+    assert par =~ ~S(aria-current="true")
+    assert par =~ ~S(href="/galeria/abc")
+    assert par =~ ~S(href="/galeria/bcd")
+  end
+
+  test "viewer: gaveta de detalhes fechada por padrão" do
+    refute viewer_html() =~ ~S(id="viewer-details")
+  end
+
+  test "viewer: gaveta de detalhes traz data, zona, tamanho e dimensões" do
+    html =
+      viewer_html(
+        zona: :praca,
+        info_open: true,
+        details_href: "/documentos/abc",
+        metadata: %{"width" => 1920, "height" => 1080}
+      )
+
+    assert html =~ "viewer--info-open"
+    assert html =~ ~S(id="viewer-details")
+    assert html =~ "trilha-da-praia.jpg"
+    assert html =~ "4 de outubro de 2026, 00:00"
+    assert html =~ "Na praça"
+    assert html =~ "1000 B"
+    assert html =~ "1920 x 1080"
+    assert html =~ ~S(id="viewer-info-close")
+    assert html =~ ~S(id="viewer-open-documents")
+    assert html =~ ~S(href="/documentos/abc")
+    assert html =~ "Abrir em Documentos"
+  end
+
+  test "viewer: gaveta de detalhes mostra a duração do vídeo" do
+    video = Map.put(@viewer_file, :mime, "video/mp4")
+    html = viewer_html(file: video, info_open: true, metadata: %{"duration_seconds" => 83.4})
+
+    assert html =~ "Duração"
+    assert html =~ "1:23"
   end
 
   test "viewer: full swap só dentro do techo do Pi; sem troca de imagem fora" do
@@ -179,6 +247,7 @@ defmodule TainaWeb.UI.MediaTest do
     html = viewer_html(file: video)
 
     assert html =~ "<video"
+    assert html =~ "viewer__stage--video"
     refute html =~ "viewer-full-swap"
   end
 

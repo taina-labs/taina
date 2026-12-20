@@ -68,6 +68,8 @@ defmodule TainaWeb.GalleryLive do
      |> assign(:video_meta, %{})
      |> assign(:viewer_confirm, nil)
      |> assign(:viewer_error, false)
+     |> assign(:viewer_info_open, false)
+     |> assign(:viewer_meta, %{})
      |> assign(:viewer_rkey, nil)
      |> assign(:zona, :tudo)
      |> stream(:photos, [])
@@ -106,6 +108,8 @@ defmodule TainaWeb.GalleryLive do
     |> assign(:current, nil)
     |> assign(:timeline_stale, true)
     |> assign(:viewer_confirm, nil)
+    |> assign(:viewer_info_open, false)
+    |> assign(:viewer_meta, %{})
   end
 
   defp ensure_grid(socket) do
@@ -113,6 +117,8 @@ defmodule TainaWeb.GalleryLive do
       socket
       |> assign(:timeline_stale, true)
       |> assign(:viewer_confirm, nil)
+      |> assign(:viewer_info_open, false)
+      |> assign(:viewer_meta, %{})
 
     case Jaci.list_photos(socket.assigns.current_scope, zona: zona_filter(socket.assigns.zona)) do
       {:ok, %{items: photos, next_cursor: cursor}} ->
@@ -143,6 +149,8 @@ defmodule TainaWeb.GalleryLive do
     |> assign(:current, nil)
     |> assign(:grid_stale, true)
     |> assign(:viewer_confirm, nil)
+    |> assign(:viewer_info_open, false)
+    |> assign(:viewer_meta, %{})
   end
 
   defp ensure_timeline(socket) do
@@ -150,6 +158,8 @@ defmodule TainaWeb.GalleryLive do
       socket
       |> assign(:grid_stale, true)
       |> assign(:viewer_confirm, nil)
+      |> assign(:viewer_info_open, false)
+      |> assign(:viewer_meta, %{})
 
     case Jaci.timeline(socket.assigns.current_scope, zona: zona_filter(socket.assigns.zona)) do
       {:ok, %{groups: groups, next_cursor: cursor}} ->
@@ -254,14 +264,17 @@ defmodule TainaWeb.GalleryLive do
   defp open_viewer(socket, rkey) do
     socket =
       socket
-      |> assign(:viewer_rkey, rkey)
       |> assign(:viewer_confirm, nil)
+      |> assign(:viewer_rkey, rkey)
 
     case Ybira.get_file(socket.assigns.current_scope, rkey) do
       {:ok, file} ->
+        metadata = load_viewer_meta(socket.assigns.current_scope, file)
+
         socket
         |> assign(:current, file)
         |> assign(:viewer_error, false)
+        |> assign(:viewer_meta, metadata)
         |> maybe_assign_new_ids(rkey)
 
       # Casa de outra pessoa: a tela de preview é quem explica o "Pedir
@@ -275,6 +288,15 @@ defmodule TainaWeb.GalleryLive do
         socket
         |> assign(:current, nil)
         |> assign(:viewer_error, true)
+        |> assign(:viewer_info_open, false)
+        |> assign(:viewer_meta, %{})
+    end
+  end
+
+  defp load_viewer_meta(scope, file) do
+    case Ybira.photo_metadata(scope, file) do
+      {:ok, %{} = metadata} -> metadata
+      _error -> %{}
     end
   end
 
@@ -430,7 +452,10 @@ defmodule TainaWeb.GalleryLive do
   end
 
   def handle_event("close", _params, socket) do
-    socket = assign(socket, :viewer_confirm, nil)
+    socket =
+      socket
+      |> assign(:viewer_confirm, nil)
+      |> assign(:viewer_info_open, false)
 
     {:noreply, Phoenix.LiveView.push_patch(socket, to: gallery_path(socket.assigns.last_tab, socket.assigns.zona))}
   end
@@ -439,10 +464,24 @@ defmodule TainaWeb.GalleryLive do
     {:noreply, assign(socket, :viewer_confirm, nil)}
   end
 
+  def handle_event("toggle_viewer_info", _params, socket) do
+    {:noreply,
+     socket
+     |> assign(:viewer_confirm, nil)
+     |> assign(:viewer_info_open, not socket.assigns.viewer_info_open)}
+  end
+
+  def handle_event("close_viewer_info", _params, socket) do
+    {:noreply, assign(socket, :viewer_info_open, false)}
+  end
+
   def handle_event("ask_viewer_publish", _params, socket) do
     if viewer_owner?(socket.assigns.current_scope, socket.assigns.current) and
          socket.assigns.current.zona == :casa do
-      {:noreply, assign(socket, :viewer_confirm, :publish)}
+      {:noreply,
+       socket
+       |> assign(:viewer_confirm, :publish)
+       |> assign(:viewer_info_open, false)}
     else
       {:noreply, socket}
     end
@@ -450,7 +489,10 @@ defmodule TainaWeb.GalleryLive do
 
   def handle_event("ask_viewer_delete", _params, socket) do
     if viewer_owner?(socket.assigns.current_scope, socket.assigns.current) do
-      {:noreply, assign(socket, :viewer_confirm, :delete)}
+      {:noreply,
+       socket
+       |> assign(:viewer_confirm, :delete)
+       |> assign(:viewer_info_open, false)}
     else
       {:noreply, socket}
     end
@@ -721,6 +763,8 @@ defmodule TainaWeb.GalleryLive do
       |> Map.put_new(:last_tab, :grid)
       |> Map.put_new(:video_meta, %{})
       |> Map.put_new(:viewer_confirm, nil)
+      |> Map.put_new(:viewer_info_open, false)
+      |> Map.put_new(:viewer_meta, %{})
 
     assigns =
       assigns
@@ -851,46 +895,59 @@ defmodule TainaWeb.GalleryLive do
       link={url(~p"/files/#{@g.current.rkey}")}
       src={~p"/files/#{@g.current.rkey}"}
       src_md={~p"/files/#{@g.current.rkey}/thumbnail/md"}
+      metadata={@g.viewer_meta}
+      info_open={@g.viewer_info_open}
+      details_href={~p"/documentos/#{@g.current.rkey}"}
     >
       <:actions>
-        <.icon_button
+        <a
           id="viewer-download"
-          name="download"
-          label={gettext("Baixar")}
           href={~p"/files/#{@g.current.rkey}"}
           download={@g.current.nome}
-        />
-        <.actions_menu
-          id={"viewer-actions-#{@g.current.rkey}"}
-          label={gettext("Mais opções")}
-          title={@g.current.nome}
+          class="viewer__action"
         >
-          <:item icon="file" navigate={~p"/documentos/#{@g.current.rkey}"}>
-            {gettext("Ver detalhes")}
-          </:item>
-          <:item
-            :if={viewer_owner?(@g.current_scope, @g.current) and @g.current.zona == :casa}
-            icon="share"
-            click={JS.push("ask_viewer_publish")}
-          >
-            {gettext("Publicar na praça")}
-          </:item>
-          <:item
-            :if={viewer_owner?(@g.current_scope, @g.current) and @g.current.zona == :praca}
-            icon="casa"
-            click={JS.push("viewer_unpublish")}
-          >
-            {gettext("Voltar para a casa")}
-          </:item>
-          <:item
-            :if={viewer_owner?(@g.current_scope, @g.current)}
-            icon="trash"
-            kind="danger"
-            click={JS.push("ask_viewer_delete")}
-          >
-            {gettext("Remover")}
-          </:item>
-        </.actions_menu>
+          <.icon name="download" size={20} /><span>{gettext("Baixar")}</span>
+        </a>
+        <button
+          :if={viewer_owner?(@g.current_scope, @g.current) and @g.current.zona == :casa}
+          id="viewer-publish"
+          type="button"
+          class="viewer__action"
+          phx-click="ask_viewer_publish"
+          aria-label={gettext("Publicar na praça")}
+        >
+          <.icon name="praca" size={20} /><span>{gettext("Praça")}</span>
+        </button>
+        <button
+          :if={viewer_owner?(@g.current_scope, @g.current) and @g.current.zona == :praca}
+          id="viewer-unpublish"
+          type="button"
+          class="viewer__action"
+          phx-click="viewer_unpublish"
+          aria-label={gettext("Voltar para a casa")}
+        >
+          <.icon name="casa" size={20} /><span>{gettext("Casa")}</span>
+        </button>
+        <button
+          id="viewer-info-toggle"
+          type="button"
+          class={["viewer__action", @g.viewer_info_open && "viewer__action--active"]}
+          phx-click="toggle_viewer_info"
+          aria-label={gettext("Detalhes do arquivo")}
+          aria-expanded={to_string(@g.viewer_info_open)}
+        >
+          <.icon name="info" size={20} /><span>{gettext("Info")}</span>
+        </button>
+        <button
+          :if={viewer_owner?(@g.current_scope, @g.current)}
+          id="viewer-delete"
+          type="button"
+          class="viewer__action viewer__action--danger"
+          phx-click="ask_viewer_delete"
+          aria-label={gettext("Remover")}
+        >
+          <.icon name="trash" size={20} /><span>{gettext("Remover")}</span>
+        </button>
       </:actions>
     </.viewer>
 
@@ -925,8 +982,17 @@ defmodule TainaWeb.GalleryLive do
       aria-label={gettext("Visualizador de fotos")}
       phx-hook="ViewerNav"
     >
-      <header class="row between p-4">
-        <.icon_button name="close" label={gettext("Fechar")} id="viewer-close" phx-click="close" />
+      <header class="viewer__header">
+        <.icon_button
+          name="chevron-left"
+          label={gettext("Voltar")}
+          id="viewer-close"
+          phx-click="close"
+        />
+        <div class="viewer__meta">
+          <span class="viewer__date truncate">{gettext("Não conseguimos abrir esta foto")}</span>
+        </div>
+        <span :if={@viewer_counter} class="viewer__counter">{@viewer_counter}</span>
       </header>
 
       <div class="viewer__stage">
@@ -937,10 +1003,6 @@ defmodule TainaWeb.GalleryLive do
         />
       </div>
 
-      <div class="viewer__caption row between gap-3">
-        <span class="truncate">{gettext("Não conseguimos abrir esta foto")}</span>
-        <span :if={@viewer_counter} class="text-muted">{@viewer_counter}</span>
-      </div>
     </div>
 
     """
