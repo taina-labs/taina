@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/taina-labs/taina/compare/site-v0.1.1...site-v0.1.2) (2026-12-20)
+
+
+### Documentation
+
+* update community contact email ([62e6281](https://github.com/taina-labs/taina/commit/62e62815bcc02b1e45cc277773c7d03f1a405ed3))
+
 ## [0.1.1](https://github.com/taina-labs/taina/compare/site-v0.1.0...site-v0.1.1) (2026-12-20)
 
 
