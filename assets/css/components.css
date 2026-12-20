@@ -13,6 +13,7 @@
   border: var(--border-hairline) solid var(--border-subtle);
   border-radius: var(--radius-md);
   color: var(--text-faint);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
 .search input {
@@ -20,18 +21,25 @@
   min-width: 0;
   background: none;
   border: none;
+  border-radius: 0;
+  box-shadow: none;
+  outline: none;
+  appearance: none;
+  -webkit-appearance: none;
   color: var(--text-primary);
 }
 
 .search:focus-within {
   border-color: var(--brand-primary);
-  /* o ring do input fica fora da tela (input escondido), então o contêiner
-     assume o destaque: mesmo tratamento do :focus-visible global. */
-  outline: var(--border-thick) solid var(--brand-primary);
-  outline-offset: 2px;
+  box-shadow: 0 0 0 var(--border-hairline) var(--brand-primary);
+  outline: var(--border-thick) solid transparent;
+  outline-offset: 0;
 }
 
+.search input:focus,
 .search input:focus-visible {
+  border: none;
+  box-shadow: none;
   outline: none;
 }
 
@@ -90,7 +98,13 @@
 
 .gallery-zones__pill:focus-visible {
   outline: var(--border-thick) solid var(--brand-primary);
-  outline-offset: var(--space-1);
+  outline-offset: var(--focus-ring-offset);
+}
+
+@media (max-width: 767.98px) {
+  .gallery-zones__pill {
+    min-height: var(--size-touch);
+  }
 }
 
 /* selo discreto da praça no tile, só no conjunto inteiro */
@@ -98,7 +112,7 @@
   position: absolute;
   top: var(--space-2);
   left: var(--space-2);
-  z-index: 1;
+  z-index: var(--z-base);
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-pill);
   background: var(--surface-scrim-strong);
@@ -123,6 +137,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .search {
+    transition: none;
+  }
+
   .gallery-zones__pill {
     transition: none;
   }

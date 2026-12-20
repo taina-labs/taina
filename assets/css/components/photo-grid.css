@@ -19,7 +19,7 @@
 
 .photo-grid__item:focus-visible {
   outline: var(--border-thick) solid var(--brand-primary);
-  outline-offset: var(--space-1);
+  outline-offset: var(--focus-ring-offset);
 }
 
 @media (min-width: 768px) {
@@ -29,7 +29,7 @@
   }
 
   .photo-grid__item {
-    aspect-ratio: 278 / 200;
+    aspect-ratio: var(--ratio-photo-desktop);
     border-radius: var(--radius-sm);
   }
 

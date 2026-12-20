@@ -67,18 +67,18 @@
   color: var(--text-primary);
 }
 
-.dropzone:focus-within {
+.dropzone:has(input:focus-visible) {
   outline: var(--border-thick) solid var(--brand-primary);
-  outline-offset: var(--border-thick);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .upload-picker__action {
   cursor: pointer;
 }
 
-.upload-picker__action:focus-within {
+.upload-picker__action:has(input:focus-visible) {
   outline: var(--border-thick) solid var(--brand-primary);
-  outline-offset: var(--border-thick);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .dropzone--drag {

@@ -22,9 +22,11 @@
 /* qualquer input de linha (text, email, tel, url, date, time...) entra na
    estilização; os exóticos (checkbox/radio/range/file) ficam de fora porque
    têm UI própria do navegador. */
+/* :where() mantem especificidade baixa para que variantes como .field--search
+   sobrescrevam sem borda dupla. */
 .field select,
 .field textarea,
-.field :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"])) {
+.field :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"])) {
   width: 100%;
   height: var(--size-control-md);
   padding-inline: var(--space-4);
@@ -32,7 +34,7 @@
   border: var(--border-hairline) solid var(--border-default);
   border-radius: var(--radius-md);
   color: var(--text-primary);
-  transition: border-color 120ms ease;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
 .field textarea {
@@ -41,10 +43,18 @@
   padding-block: var(--space-3);
 }
 
-.field input:focus,
+/* outline transparente preserva o destaque em Forced Colors sem criar borda
+   dupla no tema escuro. */
+.field :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"])):focus,
+.field :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"])):focus-visible,
 .field select:focus,
-.field textarea:focus {
+.field select:focus-visible,
+.field textarea:focus,
+.field textarea:focus-visible {
   border-color: var(--brand-primary);
+  box-shadow: 0 0 0 var(--border-hairline) var(--brand-primary);
+  outline: var(--border-thick) solid transparent;
+  outline-offset: 0;
 }
 
 /* "Mostrar" do board: a palavra mora dentro da caixa, à direita; o input
@@ -55,10 +65,13 @@
 
 .field__toggle {
   position: absolute;
-  right: var(--space-4);
+  right: var(--space-2);
   top: 50%;
   transform: translateY(-50%);
-  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-touch);
+  padding-inline: var(--space-2);
   border: 0;
   background: none;
   font-family: inherit;
@@ -93,6 +106,16 @@
   border-color: var(--feedback-error);
 }
 
+.field--invalid :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"])):focus,
+.field--invalid :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"])):focus-visible,
+.field--invalid select:focus,
+.field--invalid select:focus-visible,
+.field--invalid textarea:focus,
+.field--invalid textarea:focus-visible {
+  border-color: var(--feedback-error);
+  box-shadow: 0 0 0 var(--border-hairline) var(--feedback-error);
+}
+
 /* Variantes do Field: address (ícone "servidor" à esquerda; sem uso na web,
    só paridade com o Penpot) e search (reaproveita o bloco `.search` órfão em
    components.css; não mova o bloco). */
@@ -124,4 +147,29 @@
   padding: 0;
   background: none;
   border: none;
+  border-radius: 0;
+  box-shadow: none;
+  outline: none;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.field--search .field__control input:focus,
+.field--search .field__control input:focus-visible {
+  border: none;
+  box-shadow: none;
+  outline: none;
+}
+
+.field--search .field__control input::-webkit-search-decoration,
+.field--search .field__control input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .field :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"])),
+  .field select,
+  .field textarea {
+    transition: none;
+  }
 }

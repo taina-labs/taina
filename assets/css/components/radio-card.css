@@ -40,7 +40,7 @@
    assume o destaque */
 .radio-card:has(.radio-card__input:focus-visible) {
   outline: var(--border-thick) solid var(--brand-primary);
-  outline-offset: var(--border-thick);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .radio-card__body {
