@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.15.0](https://github.com/taina-labs/taina/compare/v0.14.0...v0.15.0) (2026-12-20)
+
+
+### Features
+
+* **account,web:** allow editing display name, confirm device revoke, and tighten file list UX ([c5b7081](https://github.com/taina-labs/taina/commit/c5b708106432c2593f5f6f47e9b0839275a55b13))
+* **files,trash:** add document sorting and empty trash action ([bcbaec3](https://github.com/taina-labs/taina/commit/bcbaec365e2082ba1b64cbf486a84575b6ba46fd))
+* **files,upload:** add bulk zone actions and post-upload publish confirmation ([81ca65e](https://github.com/taina-labs/taina/commit/81ca65ed7a3667bcac135748ee2b59c5785db391))
+* **files:** add streaming zip download for folders and selection ([c645301](https://github.com/taina-labs/taina/commit/c64530188a822686bee37ca665bf3eb32e9aa6ec))
+* **gallery,ybira:** generate video thumbnails and duration badges ([8fa5e51](https://github.com/taina-labs/taina/commit/8fa5e514afd137c9af74a0bb87305a434e08740f))
+* **gallery:** add download, details, publish, and delete actions to viewer ([e27a87c](https://github.com/taina-labs/taina/commit/e27a87c3dcd8e69fb6f7bf406981ef301dce09f2))
+* **gallery:** redesign photo viewer with filmstrip, details drawer, and zoom ([ce1be60](https://github.com/taina-labs/taina/commit/ce1be60be7ab12f5c1b556d57173bb0b5e374199))
+* **home:** add quick upload button and subtle mobile fab to hub ([d04ec4a](https://github.com/taina-labs/taina/commit/d04ec4a5a2c06eff4ef7768ce51855aa10950490))
+* **home:** recommend installing app on home screen on first access ([670e1dd](https://github.com/taina-labs/taina/commit/670e1dd3be4427beffcee1d98e4a25c3d7f02746))
+* **maraca:** add collective invites schema, context flows, and mural text ([788f87d](https://github.com/taina-labs/taina/commit/788f87de1e06918ac7b056200d6a27e7178f3e0a))
+* **web:** add collective invite creation UI and segmented switcher ([f2be21a](https://github.com/taina-labs/taina/commit/f2be21ae690a9156c232d70439814292825700eb))
+* **web:** manage collective invites and promote moradores to zeladores ([2d34cb1](https://github.com/taina-labs/taina/commit/2d34cb13d126cbb34c1d4bd8e134fcaf3f590b0a))
+
+
+### Bug Fixes
+
+* **pwa,ui:** tune safe-area bars and centralize layout tokens ([fb66a22](https://github.com/taina-labs/taina/commit/fb66a2265cb25cd086593979ed4385013a387291))
+* **ui:** remove duplicate borders on search, fields, and upload controls ([2db2f0b](https://github.com/taina-labs/taina/commit/2db2f0b267f310f0fedaeddc0709731f4bb8645a))
+
+
+### Styles
+
+* **ui:** hide scrollbars globally and clean base focus tokens ([fb7fd33](https://github.com/taina-labs/taina/commit/fb7fd332e70f648ae4e78d827a012ca76eaa99c8))
+
+
+### Code Refactoring
+
+* **ui:** remove component hacks and align visual consistency ([4ef661c](https://github.com/taina-labs/taina/commit/4ef661ce1b78009030d28620bc3874953456a17a))
+
 ## [0.14.0](https://github.com/taina-labs/taina/compare/v0.13.0...v0.14.0) (2026-12-19)
 
 
