@@ -145,7 +145,7 @@ defmodule Taina.Ybira.Trash do
 
   defp delete_thumbnails(files, tekoa_public_ids) do
     files
-    |> Enum.filter(&Files.image?(&1.mime))
+    |> Enum.filter(&Files.media?(&1.mime))
     |> Enum.reduce_while(:ok, fn file, :ok ->
       paths = Rendition.thumbnail_paths(Map.fetch!(tekoa_public_ids, file.tekoa_id), file.rkey)
 
@@ -362,7 +362,7 @@ defmodule Taina.Ybira.Trash do
   end
 
   defp tekoa_public_ids(files, opts) do
-    tekoa_ids = for %File{mime: mime, tekoa_id: tekoa_id} <- files, Files.image?(mime), do: tekoa_id
+    tekoa_ids = for %File{mime: mime, tekoa_id: tekoa_id} <- files, Files.media?(mime), do: tekoa_id
     tekoa_ids = Enum.uniq(tekoa_ids)
 
     from(t in Tekoa, where: t.id in ^tekoa_ids, select: {t.id, t.public_id})

@@ -12,8 +12,11 @@ defmodule TainaWeb.GalleryLiveTest do
   import Phoenix.LiveViewTest
   import Taina.Fixtures
 
+  alias Taina.Jaci.Photo
+  alias Taina.Repo
   alias Taina.Scope
   alias Taina.Ybira
+  alias Taina.Ybira.Media
   alias TainaWeb.GalleryLive
 
   setup do
@@ -203,6 +206,48 @@ defmodule TainaWeb.GalleryLiveTest do
     assert html =~ "2 fotos, 1 vídeo"
     # vídeo sem thumbnail: o tile mostra o marcador de play
     assert has_element?(lv, ".photo-grid__video")
+  end
+
+  test "video com quadro extraido usa a thumbnail e mostra a duracao", %{
+    conn: conn,
+    ava: ava,
+    scope: scope
+  } do
+    {:ok, video} = Ybira.upload(scope, tmp_video_fixture("album.mp4"))
+    {:ok, video} = Ybira.get_file(scope, video.rkey)
+
+    source = tmp_image_fixture(width: 64, height: 36, filename: "video-frame.jpg")
+    unique = System.unique_integer([:positive])
+    sm = Path.join(System.tmp_dir!(), "gallery_video_sm_#{unique}.webp")
+    md = Path.join(System.tmp_dir!(), "gallery_video_md_#{unique}.webp")
+    assert :ok = Media.thumbnail(source, sm, 400)
+    assert :ok = Media.thumbnail(source, md, 1600)
+
+    metadata = %{
+      "width" => 64,
+      "height" => 36,
+      "duration_seconds" => 83.4,
+      "thumbnails" => %{"sm" => sm, "md" => md}
+    }
+
+    assert {:ok, %Photo{}} =
+             Repo.with_tekoa(scope.tekoa.public_id, fn ->
+               %Photo{file_id: video.id}
+               |> Photo.changeset(%{metadata: metadata})
+               |> Repo.insert(
+                 on_conflict: [set: [metadata: metadata, updated_at: DateTime.truncate(DateTime.utc_now(), :second)]],
+                 conflict_target: :file_id
+               )
+             end)
+
+    {:ok, grid, grid_html} = conn |> log_in(ava) |> live(~p"/galeria")
+    assert grid_html =~ ~s(src="/files/#{video.rkey}/thumbnail/sm")
+    assert has_element?(grid, ".photo-grid__video-badge", "1:23")
+    refute has_element?(grid, ".photo-grid__video")
+
+    {:ok, timeline, timeline_html} = conn |> log_in(ava) |> live(~p"/galeria/linha-do-tempo")
+    assert timeline_html =~ ~s(src="/files/#{video.rkey}/thumbnail/sm")
+    assert has_element?(timeline, ".photo-grid__video-badge", "1:23")
   end
 
   test "com páginas pela frente, a linha do total diz o conjunto inteiro", %{

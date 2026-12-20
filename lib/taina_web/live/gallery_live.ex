@@ -34,7 +34,8 @@ defmodule TainaWeb.GalleryLive do
   Thumbnails: `/files/:id/thumbnail/sm` (grade) e `md` (visualizador), o
   worker `Rendition` gera depois do upload; enquanto não há thumbnail, o
   controller responde 404 e o quadradinho fica com o fundo de superfície.
-  Vídeo não tem thumbnail: o tile mostra o marcador de play.
+  Vídeo com quadro extraído usa a thumbnail e mostra a duração; sem quadro,
+  o tile mantém o marcador de play.
   """
 
   use TainaWeb, :live_view
@@ -64,6 +65,7 @@ defmodule TainaWeb.GalleryLive do
      |> assign(:timeline_error, false)
      |> assign(:timeline_stale, true)
      |> assign(:timeline_zona, nil)
+     |> assign(:video_meta, %{})
      |> assign(:viewer_confirm, nil)
      |> assign(:viewer_error, false)
      |> assign(:viewer_rkey, nil)
@@ -114,6 +116,8 @@ defmodule TainaWeb.GalleryLive do
 
     case Jaci.list_photos(socket.assigns.current_scope, zona: zona_filter(socket.assigns.zona)) do
       {:ok, %{items: photos, next_cursor: cursor}} ->
+        video_meta = load_video_meta(socket.assigns.current_scope, photos)
+
         socket
         |> assign(:counts, media_count(socket))
         |> assign(:current, nil)
@@ -123,6 +127,7 @@ defmodule TainaWeb.GalleryLive do
         |> assign(:loaded, true)
         |> assign(:next_cursor, cursor)
         |> assign(:photo_ids, Enum.map(photos, & &1.rkey))
+        |> assign(:video_meta, video_meta)
         |> stream(:photos, photos, reset: true)
 
       {:error, _reason} ->
@@ -148,6 +153,8 @@ defmodule TainaWeb.GalleryLive do
 
     case Jaci.timeline(socket.assigns.current_scope, zona: zona_filter(socket.assigns.zona)) do
       {:ok, %{groups: groups, next_cursor: cursor}} ->
+        video_meta = load_video_meta(socket.assigns.current_scope, Enum.flat_map(groups, & &1.photos))
+
         socket
         |> assign(:counts, media_count(socket))
         |> assign(:current, nil)
@@ -158,6 +165,7 @@ defmodule TainaWeb.GalleryLive do
         |> assign(:timeline_error, false)
         |> assign(:timeline_stale, false)
         |> assign(:timeline_zona, socket.assigns.zona)
+        |> assign(:video_meta, video_meta)
         |> stream(:timeline_groups, groups, reset: true, dom_id: &timeline_dom_id/1)
 
       {:error, _reason} ->
@@ -369,10 +377,13 @@ defmodule TainaWeb.GalleryLive do
       {:grid, cursor, _t} when is_binary(cursor) ->
         case Jaci.list_photos(socket.assigns.current_scope, after_cursor: cursor, zona: zona) do
           {:ok, %{items: photos, next_cursor: next_cursor}} ->
+            video_meta = merge_video_meta(socket.assigns.video_meta, socket.assigns.current_scope, photos)
+
             {:noreply,
              socket
              |> assign(:next_cursor, next_cursor)
              |> assign(:photo_ids, socket.assigns.photo_ids ++ Enum.map(photos, & &1.rkey))
+             |> assign(:video_meta, video_meta)
              |> stream(:photos, photos)}
 
           {:error, _reason} ->
@@ -384,11 +395,19 @@ defmodule TainaWeb.GalleryLive do
           {:ok, %{groups: groups, next_cursor: next_cursor}} ->
             {last_group, stream_page} = extend_timeline(socket.assigns.last_group, groups)
 
+            video_meta =
+              merge_video_meta(
+                socket.assigns.video_meta,
+                socket.assigns.current_scope,
+                Enum.flat_map(groups, & &1.photos)
+              )
+
             {:noreply,
              socket
              |> assign(:last_group, last_group)
              |> assign(:photo_ids, socket.assigns.photo_ids ++ timeline_photo_ids(groups))
              |> assign(:timeline_cursor, next_cursor)
+             |> assign(:video_meta, video_meta)
              |> stream(:timeline_groups, stream_page, dom_id: &timeline_dom_id/1)}
 
           {:error, _reason} ->
@@ -542,6 +561,105 @@ defmodule TainaWeb.GalleryLive do
 
   defp video?(%{mime: mime}), do: String.starts_with?(mime, "video/")
 
+  defp load_video_meta(scope, photos) do
+    video_ids =
+      for photo <- photos, video?(photo), do: photo.id
+
+    video_ids = Enum.uniq(video_ids)
+
+    load_video_meta_for_ids(scope, video_ids)
+  end
+
+  defp load_video_meta_for_ids(_scope, []), do: %{}
+
+  defp load_video_meta_for_ids(scope, video_ids) do
+    case Ybira.photos_metadata(scope, video_ids) do
+      {:ok, metadata} ->
+        Map.new(metadata, fn {file_id, meta} ->
+          {file_id, %{thumb?: has_thumbnail?(meta), duration: format_duration(meta["duration_seconds"])}}
+        end)
+
+      {:error, _reason} ->
+        %{}
+    end
+  end
+
+  defp merge_video_meta(existing, scope, photos) do
+    Map.merge(existing, load_video_meta(scope, photos))
+  end
+
+  defp has_thumbnail?(meta) do
+    case get_in(meta, ["thumbnails", "sm"]) do
+      path when is_binary(path) -> path != "" and File.exists?(path)
+      _other -> false
+    end
+  end
+
+  defp format_duration(seconds) when is_number(seconds) and seconds >= 0 do
+    total = trunc(Float.round(seconds / 1))
+    hours = div(total, 3600)
+    minutes = div(rem(total, 3600), 60)
+    secs = rem(total, 60)
+
+    if hours > 0 do
+      "#{hours}:#{pad_duration_part(minutes)}:#{pad_duration_part(secs)}"
+    else
+      "#{minutes}:#{pad_duration_part(secs)}"
+    end
+  end
+
+  defp format_duration(_seconds), do: nil
+
+  defp pad_duration_part(value), do: String.pad_leading(Integer.to_string(value), 2, "0")
+
+  defp video_thumb?(video_meta, photo) do
+    case Map.get(video_meta, photo.id) do
+      %{thumb?: true} -> true
+      _other -> false
+    end
+  end
+
+  defp video_duration(video_meta, photo) do
+    case Map.get(video_meta, photo.id) do
+      %{duration: duration} -> duration
+      _other -> nil
+    end
+  end
+
+  attr :photo, :map, required: true
+  attr :video_meta, :map, required: true
+
+  defp media_tile_content(assigns) do
+    assigns =
+      assigns
+      |> assign(:duration, video_duration(assigns.video_meta, assigns.photo))
+      |> assign(:video, video?(assigns.photo))
+      |> assign(:video_thumb, video_thumb?(assigns.video_meta, assigns.photo))
+
+    ~H"""
+    <img
+      :if={@video_thumb}
+      src={~p"/files/#{@photo.rkey}/thumbnail/sm"}
+      alt={@photo.nome}
+      loading="lazy"
+    />
+    <span :if={@video_thumb} class="photo-grid__video-badge" aria-hidden="true">
+      <.icon name="play" size={12} />
+      <span :if={@duration}>{@duration}</span>
+    </span>
+    <div :if={@video && !@video_thumb} class="photo-grid__video">
+      <.icon name="play" size={28} />
+      <span :if={@duration} class="photo-grid__video-badge" aria-hidden="true">{@duration}</span>
+    </div>
+    <img
+      :if={!@video}
+      src={~p"/files/#{@photo.rkey}/thumbnail/sm"}
+      alt={@photo.nome}
+      loading="lazy"
+    />
+    """
+  end
+
   # "3 de 24" (board): a posição na trilha que a tela já carrega. Sem trilha
   # (link direto que falhou), a linha cala em vez de inventar "1 de 1".
   defp viewer_counter(ids, id) do
@@ -601,6 +719,7 @@ defmodule TainaWeb.GalleryLive do
       assigns.g
       |> Map.put_new(:return_to, ~p"/galeria")
       |> Map.put_new(:last_tab, :grid)
+      |> Map.put_new(:video_meta, %{})
       |> Map.put_new(:viewer_confirm, nil)
 
     assigns =
@@ -631,15 +750,7 @@ defmodule TainaWeb.GalleryLive do
           >
             {gettext("Praça")}
           </span>
-          <div :if={video?(photo)} class="photo-grid__video">
-            <.icon name="play" size={28} />
-          </div>
-          <img
-            :if={!video?(photo)}
-            src={~p"/files/#{photo.rkey}/thumbnail/sm"}
-            alt={photo.nome}
-            loading="lazy"
-          />
+          <.media_tile_content photo={photo} video_meta={@g.video_meta} />
         </.link>
       </div>
 
@@ -695,15 +806,7 @@ defmodule TainaWeb.GalleryLive do
               >
                 {gettext("Praça")}
               </span>
-              <div :if={video?(photo)} class="photo-grid__video">
-                <.icon name="play" size={28} />
-              </div>
-              <img
-                :if={!video?(photo)}
-                src={~p"/files/#{photo.rkey}/thumbnail/sm"}
-                alt={photo.nome}
-                loading="lazy"
-              />
+              <.media_tile_content photo={photo} video_meta={@g.video_meta} />
             </.link>
           </div>
         </section>

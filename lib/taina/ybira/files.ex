@@ -249,6 +249,12 @@ defmodule Taina.Ybira.Files do
 
   def image?(_mime), do: false
 
+  def video?("video/" <> _rest), do: true
+
+  def video?(_mime), do: false
+
+  def media?(mime), do: image?(mime) or video?(mime)
+
   defp locked_upload(%Scope{} = scope, temporary_path, size, opts, cid, success_callback, require_active_owner?) do
     result =
       BlobLock.run(Ypy.Cid.to_string(cid), fn ->
@@ -353,7 +359,7 @@ defmodule Taina.Ybira.Files do
   defp maybe_put_upload_success_callback(opts, callback), do: Keyword.put(opts, :success_callback, callback)
 
   defp maybe_enqueue_rendition(%Scope{} = scope, %File{} = file) do
-    if image?(file.mime) do
+    if media?(file.mime) do
       %{file_id: file.id, tekoa_public_id: scope.tekoa.public_id}
       |> Rendition.new()
       |> Oban.insert()

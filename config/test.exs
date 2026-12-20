@@ -41,3 +41,7 @@ config :taina, TainaWeb.Endpoint,
 config :taina,
        :storage_root,
        Path.join(System.tmp_dir!(), "taina_test_storage#{System.get_env("MIX_TEST_PARTITION")}")
+
+# Sem ffmpeg no ambiente de teste: o adaptador padrao falha de forma calma e
+# deterministica. Os testes que exercitam video trocam a funcao do stub.
+config :taina, :video_media_adapter, Taina.Test.VideoMediaStub

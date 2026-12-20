@@ -6,12 +6,13 @@ defmodule Taina.Ybira.RenditionStatus do
   seção A): é o que permite ao cliente distinguir "ainda processando" de
   "nunca vai ter miniatura".
 
-  - `:none`: o arquivo não é imagem (`mime` fora de `image/*`), nada a
-    renderizar.
+  - `:none`: o arquivo não é imagem nem video (`mime` fora de `image/*` e
+    `video/*`), nada a renderizar.
   - `:ready`: linha de foto com `metadata["thumbnails"]` não vazio.
   - `:unavailable`: linha de foto com `metadata["rendition_error"]`: o
     processamento falhou e a falha ficou registrada (revisão 0.1.0, C3).
-  - `:pending`: imagem cuja rendição ainda não rodou (sem linha de foto).
+  - `:pending`: imagem ou video cuja rendição ainda não rodou (sem linha de
+    foto).
   """
 
   import Ecto.Query
@@ -37,7 +38,7 @@ defmodule Taina.Ybira.RenditionStatus do
   """
   @spec status(scope(), file()) :: status()
   def status(%Scope{} = scope, %File{} = file) do
-    if image?(file.mime) do
+    if media?(file.mime) do
       # The transaction callback always returns {:ok, status}; query failures raise.
       # credo:disable-for-next-line OeditusCredo.Check.Warning.MissingErrorHandling
       {:ok, state} =
@@ -59,7 +60,7 @@ defmodule Taina.Ybira.RenditionStatus do
   """
   @spec from_metadata(text() | nil, metadata() | nil) :: status()
   def from_metadata(mime, metadata) do
-    if image?(mime) do
+    if media?(mime) do
       status_from_metadata(metadata || %{})
     else
       :none
@@ -69,8 +70,11 @@ defmodule Taina.Ybira.RenditionStatus do
   defp has_error?(%{"rendition_error" => error}) when is_binary(error), do: error != ""
   defp has_error?(_metadata), do: false
 
-  defp image?(mime) when is_binary(mime), do: String.starts_with?(mime, "image/")
-  defp image?(_mime), do: false
+  defp media?(mime) when is_binary(mime) do
+    String.starts_with?(mime, "image/") or String.starts_with?(mime, "video/")
+  end
+
+  defp media?(_mime), do: false
 
   defp photo_status(file_id) do
     case Repo.one(from(p in Photo, where: p.file_id == ^file_id)) do

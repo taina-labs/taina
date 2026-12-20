@@ -17,7 +17,9 @@ defmodule Taina.ThumbnailOperator do
       files =
         Repo.all(
           from f in File,
-            where: f.tekoa_id == ^tekoa.id and is_nil(f.apagado_em) and like(f.mime, "image/%"),
+            where:
+              f.tekoa_id == ^tekoa.id and is_nil(f.apagado_em) and
+                (like(f.mime, "image/%") or like(f.mime, "video/%")),
             order_by: [asc: f.id]
         )
 

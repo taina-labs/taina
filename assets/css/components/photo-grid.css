@@ -53,8 +53,8 @@
   transform: scale(1.02);
 }
 
-/* tile de vídeo (Jaci ainda não gera thumbnail de vídeo, D8): fundo escuro
-   com ícone de play centralizado. */
+/* tile de vídeo sem quadro extraído: fundo escuro com ícone de play
+   centralizado. Quando o worker gera o frame, a imagem ocupa o tile. */
 .photo-grid__video {
   display: flex;
   align-items: center;
@@ -63,6 +63,25 @@
   height: 100%;
   background: var(--surface-high);
   color: var(--text-secondary);
+}
+
+.photo-grid__video-badge {
+  position: absolute;
+  right: var(--space-2);
+  bottom: var(--space-2);
+  z-index: var(--z-base);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--surface-scrim-strong);
+  color: var(--text-primary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

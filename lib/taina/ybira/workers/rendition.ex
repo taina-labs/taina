@@ -34,7 +34,9 @@ defmodule Taina.Ybira.Workers.Rendition do
   alias Taina.Blobs
   alias Taina.Jaci.Photo
   alias Taina.Repo
+  alias Taina.Ybira.Files
   alias Taina.Ybira.Media
+  alias Taina.Ybira.VideoMedia
   alias Ypy.BlobStore.Disk
   alias Ypy.Cid
   alias Ypy.Ybira.File, as: YbiraFile
@@ -166,6 +168,19 @@ defmodule Taina.Ybira.Workers.Rendition do
   end
 
   defp render(%YbiraFile{} = file, tekoa_public_id) do
+    if Files.video?(file.mime) do
+      render_video(file, tekoa_public_id)
+    else
+      render_image(file, tekoa_public_id)
+    end
+  rescue
+    e ->
+      Logger.warning("Rendition: exceção ao processar", file_id: file.id, reason: inspect(e))
+      record_failure(file, e)
+      {:error, e}
+  end
+
+  defp render_image(%YbiraFile{} = file, tekoa_public_id) do
     with {:ok, blob_path} <- Disk.open(Blobs.new(), Cid.parse(file.blob_cid)),
          {:ok, info} <- Media.analyze(blob_path),
          # A dica de ordem do kernel entra ANTES das thumbnails: mesmo quando
@@ -189,11 +204,66 @@ defmodule Taina.Ybira.Workers.Rendition do
 
         error
     end
-  rescue
-    e ->
-      Logger.warning("Rendition: exceção ao processar", file_id: file.id, reason: inspect(e))
-      record_failure(file, e)
-      {:error, e}
+  end
+
+  defp render_video(%YbiraFile{} = file, tekoa_public_id) do
+    case Disk.open(Blobs.new(), Cid.parse(file.blob_cid)) do
+      {:ok, blob_path} ->
+        temporary_frame = video_frame_path(file)
+
+        try do
+          render_video_frame(file, tekoa_public_id, blob_path, temporary_frame)
+        after
+          File.rm(temporary_frame)
+        end
+
+      {:error, reason} = error ->
+        handle_video_error(file, reason, error)
+    end
+  end
+
+  defp render_video_frame(%YbiraFile{} = file, tekoa_public_id, blob_path, temporary_frame) do
+    with :ok <- VideoMedia.extract_frame(blob_path, temporary_frame),
+         {:ok, info} <- Media.analyze(temporary_frame),
+         {:ok, thumbnails} <- generate_thumbnails(file, tekoa_public_id, temporary_frame) do
+      metadata = %{
+        "width" => info.width,
+        "height" => info.height,
+        "duration_seconds" => probe_duration_best_effort(blob_path),
+        "thumbnails" => thumbnails
+      }
+
+      save_metadata(file, metadata)
+    else
+      {:error, reason} = error ->
+        handle_video_error(file, reason, error)
+    end
+  end
+
+  defp handle_video_error(%YbiraFile{} = file, :ffmpeg_unavailable, _error) do
+    Logger.info("Rendition: ffmpeg nao disponivel nesta caixa; miniatura de video nao gerada",
+      file_id: file.id
+    )
+
+    record_failure(file, :ffmpeg_unavailable)
+    {:error, :ffmpeg_unavailable}
+  end
+
+  defp handle_video_error(%YbiraFile{} = file, reason, error) do
+    Logger.warning(failure_message(reason), file_id: file.id, reason: inspect(error))
+    record_failure(file, reason)
+    {:error, reason}
+  end
+
+  defp probe_duration_best_effort(blob_path) do
+    case VideoMedia.probe_duration(blob_path) do
+      {:ok, duration} when is_number(duration) -> duration
+      _other -> nil
+    end
+  end
+
+  defp video_frame_path(%YbiraFile{} = file) do
+    Path.join(System.tmp_dir!(), "taina_vframe_#{file.rkey}_#{System.unique_integer([:positive])}.jpg")
   end
 
   # A rendicao fica na tabela do produto; reprocessar substitui (upsert pelo

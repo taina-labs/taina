@@ -11,6 +11,7 @@ defmodule Taina.Ybira.Workers.Ingest do
   alias Taina.Maraca
   alias Taina.Repo
   alias Taina.Ybira
+  alias Taina.Ybira.Files
   alias Taina.Ybira.Upload
   alias Taina.Ybira.Uploads
   alias Taina.Ybira.Workers.Rendition
@@ -107,7 +108,11 @@ defmodule Taina.Ybira.Workers.Ingest do
     end
   end
 
-  defp enqueue_rendition(%YbiraFile{mime: "image/" <> _rest} = file, scope) do
+  defp enqueue_rendition(%YbiraFile{} = file, scope) do
+    if Files.media?(file.mime), do: enqueue_media_rendition(file, scope), else: :ok
+  end
+
+  defp enqueue_media_rendition(%YbiraFile{} = file, scope) do
     result =
       %{file_id: file.id, tekoa_public_id: scope.tekoa.public_id}
       |> Rendition.new()
@@ -118,8 +123,6 @@ defmodule Taina.Ybira.Workers.Ingest do
       {:error, _reason} -> {:error, :rendition_enqueue_failed}
     end
   end
-
-  defp enqueue_rendition(%YbiraFile{}, _scope), do: :ok
 
   defp handle_ingest_error(job, upload, reason) do
     case error_code(reason) do
