@@ -314,6 +314,60 @@ defmodule Taina.Ybira.Workers.PurgeTrashTest do
     assert {:ok, _} = Ybira.get_trashed_file(scope, file.rkey)
   end
 
+  describe "empty_trash/1" do
+    test "purges all trashed files and folders and reclaims the quota" do
+      scope = scope_fixture()
+      {:ok, folder} = Ybira.create_folder(scope, %{name: "velha"})
+      {:ok, inside} = Ybira.upload(scope, tmp_upload_fixture("dentro", "dentro.txt"), folder_rkey: folder.rkey)
+      {:ok, loose} = Ybira.upload(scope, tmp_upload_fixture("solto", "solto.txt"))
+      {:ok, keep} = Ybira.upload(scope, tmp_upload_fixture("vivo", "vivo.txt"))
+
+      {:ok, :deleted} = Ybira.delete_folder(scope, folder.rkey)
+      {:ok, _} = Ybira.delete_file(scope, loose.rkey)
+
+      assert {:ok, %{files: 2, folders: 1}} = Ybira.empty_trash(scope)
+
+      refute Repo.get(Folder, folder.id, skip_tekoa_id: true)
+      refute Repo.get(YbiraFile, inside.id, skip_tekoa_id: true)
+      refute Repo.get(YbiraFile, loose.id, skip_tekoa_id: true)
+      assert Repo.get(YbiraFile, keep.id, skip_tekoa_id: true)
+      assert gc_row?(inside.blob_cid)
+      assert gc_row?(loose.blob_cid)
+      refute gc_row?(keep.blob_cid)
+
+      tekoa = Repo.get!(Tekoa, scope.tekoa.id, skip_tekoa_id: true)
+      assert tekoa.storage_used_bytes == keep.tamanho
+    end
+
+    test "does not touch another resident's trash" do
+      scope = scope_fixture()
+      other = ava_fixture(scope.tekoa)
+      other_scope = Scope.new(other, scope.tekoa)
+
+      {:ok, mine} = Ybira.upload(scope, tmp_upload_fixture("meu", "meu.txt"))
+      {:ok, theirs} = Ybira.upload(other_scope, tmp_upload_fixture("dela", "dela.txt"))
+      {:ok, other_folder} = Ybira.create_folder(other_scope, %{name: "dela"})
+
+      {:ok, _} = Ybira.delete_file(scope, mine.rkey)
+      {:ok, _} = Ybira.delete_file(other_scope, theirs.rkey)
+      {:ok, :deleted} = Ybira.delete_folder(other_scope, other_folder.rkey)
+
+      assert {:ok, %{files: 1, folders: 0}} = Ybira.empty_trash(scope)
+
+      refute Repo.get(YbiraFile, mine.id, skip_tekoa_id: true)
+      assert Repo.get(YbiraFile, theirs.id, skip_tekoa_id: true)
+      assert Repo.get(Folder, other_folder.id, skip_tekoa_id: true)
+    end
+
+    test "returns zero counts when the trash is already empty" do
+      scope = scope_fixture()
+      {:ok, keep} = Ybira.upload(scope, tmp_upload_fixture("vivo", "vivo.txt"))
+
+      assert {:ok, %{files: 0, folders: 0}} = Ybira.empty_trash(scope)
+      assert Repo.get(YbiraFile, keep.id, skip_tekoa_id: true)
+    end
+  end
+
   defp insert_file_batches(files) do
     files
     |> Enum.chunk_every(50)

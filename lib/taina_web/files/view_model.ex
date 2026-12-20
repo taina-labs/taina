@@ -126,6 +126,18 @@ defmodule TainaWeb.Files.ViewModel do
   def item_path("file", rkey), do: ~p"/documentos/#{rkey}"
   def item_path("folder", rkey), do: ~p"/documentos/pasta/#{rkey}"
 
+  def listing_path(nil, zona, sort_key) do
+    zona |> zone_path() |> maybe_append_sort_query(sort_key)
+  end
+
+  def listing_path(folder_rkey, _zona, sort_key) do
+    maybe_append_sort_query(~p"/documentos/pasta/#{folder_rkey}", sort_key)
+  end
+
+  defp maybe_append_sort_query(path, "nome"), do: path <> "?ordem=nome"
+  defp maybe_append_sort_query(path, "tamanho"), do: path <> "?ordem=tamanho"
+  defp maybe_append_sort_query(path, _other), do: path
+
   def menu_title("file"), do: gettext("Ações do arquivo")
   def menu_title("folder"), do: gettext("Ações da pasta")
 
@@ -161,6 +173,10 @@ defmodule TainaWeb.Files.ViewModel do
 
   def parent_of([_current]), do: nil
   def parent_of(path), do: Enum.at(path, -2)
+
+  def parse_sort("nome"), do: {"nome", {:name, :asc}}
+  def parse_sort("tamanho"), do: {"tamanho", {:size, :desc}}
+  def parse_sort(_other), do: {"recentes", {:date, :desc}}
 
   def row_actions(%File{} = file, scope), do: own_actions(file, scope, [:abrir, :baixar])
   def row_actions(%Folder{} = folder, scope), do: own_actions(folder, scope, [:abrir])
@@ -213,6 +229,17 @@ defmodule TainaWeb.Files.ViewModel do
       _no_parent -> nil
     end
   end
+
+  def sort_options do
+    [
+      {"recentes", gettext("Recentes")},
+      {"nome", gettext("Nome")},
+      {"tamanho", gettext("Tamanho")}
+    ]
+  end
+
+  def sort_pill_class(current, current), do: "sort-pills__item sort-pills__item--active"
+  def sort_pill_class(_current, _key), do: "sort-pills__item"
 
   def sort_selection(selection), do: Enum.sort(selection)
 

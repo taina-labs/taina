@@ -79,6 +79,68 @@ defmodule TainaWeb.FilesLiveTest do
     end
   end
 
+  describe "ordenação" do
+    test "as pílulas de ordem aparecem só com mais de um item", %{
+      conn: conn,
+      scope: scope,
+      ava: ava
+    } do
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos")
+      refute has_element?(lv, "#files-sort")
+
+      {:ok, _one} = Ybira.upload(scope, tmp_upload_fixture("um", "um.txt"))
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos")
+      refute has_element?(lv, "#files-sort")
+
+      {:ok, _two} = Ybira.upload(scope, tmp_upload_fixture("dois", "dois.txt"))
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos")
+
+      assert has_element?(lv, "#files-sort")
+      assert has_element?(lv, "#files-sort-recentes", "Recentes")
+      assert has_element?(lv, "#files-sort-nome", "Nome")
+      assert has_element?(lv, "#files-sort-tamanho", "Tamanho")
+      refute has_element?(lv, ".segmented")
+    end
+
+    test "ordena por nome sem diferenciar maiúsculas", %{conn: conn, scope: scope, ava: ava} do
+      {:ok, _} = Ybira.upload(scope, tmp_upload_fixture("b", "banana.txt"))
+      {:ok, _} = Ybira.upload(scope, tmp_upload_fixture("a", "Abacate.txt"))
+
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos")
+
+      lv |> element("#files-sort-nome") |> render_click()
+      assert_patch(lv, ~p"/documentos?ordem=nome")
+
+      assert has_element?(lv, ~S(#files-sort-nome[aria-current="true"]))
+      assert_ordered(render(lv), "Abacate.txt", "banana.txt")
+    end
+
+    test "ordena por tamanho, maiores primeiro", %{conn: conn, scope: scope, ava: ava} do
+      {:ok, big} = Ybira.upload(scope, tmp_upload_fixture("conteudo bem maior", "grande.txt"))
+      {:ok, small} = Ybira.upload(scope, tmp_upload_fixture("x", "pequeno.txt"))
+
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos")
+
+      lv |> element("#files-sort-tamanho") |> render_click()
+      assert_patch(lv, ~p"/documentos?ordem=tamanho")
+
+      assert_ordered(render(lv), big.nome, small.nome)
+    end
+
+    test "ordena dentro da pasta e preserva a rota", %{conn: conn, scope: scope, ava: ava} do
+      {:ok, folder} = Ybira.create_folder(scope, %{name: "Atas"})
+      {:ok, _} = Ybira.upload(scope, tmp_upload_fixture("b", "banana.txt"), folder_rkey: folder.rkey)
+      {:ok, _} = Ybira.upload(scope, tmp_upload_fixture("a", "Abacate.txt"), folder_rkey: folder.rkey)
+
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/pasta/#{folder.rkey}")
+
+      lv |> element("#files-sort-nome") |> render_click()
+      assert_patch(lv, ~p"/documentos/pasta/#{folder.rkey}?ordem=nome")
+
+      assert_ordered(render(lv), "Abacate.txt", "banana.txt")
+    end
+  end
+
   # --- board "Praca / pasta" (M e Web) ---
 
   describe "pasta" do
@@ -762,5 +824,14 @@ defmodule TainaWeb.FilesLiveTest do
       assert {:ok, _} = Ybira.get_folder(scope, other.rkey)
       assert {:ok, _} = Ybira.get_folder(scope, child.rkey)
     end
+  end
+
+  defp assert_ordered(html, first, second) do
+    assert position_of(html, first) < position_of(html, second)
+  end
+
+  defp position_of(html, text) do
+    {position, _length} = :binary.match(html, text)
+    position
   end
 end

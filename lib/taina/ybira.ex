@@ -49,6 +49,9 @@ defmodule Taina.Ybira do
   @spec donos_public_ids(scope(), [id()]) :: {:ok, %{id() => text()}}
   defdelegate donos_public_ids(scope, dono_ids), to: Files
 
+  @doc "Purga definitivamente todos os arquivos e pastas da lixeira do morador."
+  defdelegate empty_trash(scope), to: Trash
+
   @doc "Delegates the enqueue_blob_gc operation to its Ybira submodule."
   @spec enqueue_blob_gc([text()]) :: {:ok, non_neg_integer()}
   defdelegate enqueue_blob_gc(blob_cids), to: Storage

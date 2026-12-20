@@ -4,9 +4,10 @@ defmodule TainaWeb.TrashLive do
   cc1037dc-e8ab-80cc-8008-d5e1918978c5 e "vazio" ...d5e19453d049): arquivos e
   pastas apagados nos últimos 30 dias, com a cópia de ensino sobre a janela e
   um "Restaurar" rotulado em cada linha (a pasta volta como unidade, com o
-  que foi apagado junto). Sem ação de apagar aqui: a purga definitiva é
-  automática (`PurgeTrash`, Oban, 30 dias) e o kernel ainda não expõe a
-  exclusão por item; fica para quando o context ganhar `purge_file/2`.
+  que foi apagado junto). Cada item oferece "Apagar definitivamente" e o
+  botão "Esvaziar lixeira" pede confirmação e apaga de vez tudo o que o
+  morador tem na lixeira. A purga automática (`PurgeTrash`, Oban) continua
+  expurgando o que passar dos 30 dias.
   """
 
   use TainaWeb, :live_view
@@ -89,6 +90,14 @@ defmodule TainaWeb.TrashLive do
     {:noreply, assign(socket, :selection, MapSet.new())}
   end
 
+  def handle_event("ask_empty_trash", _params, %{assigns: %{folders: [], items: []}} = socket) do
+    {:noreply, socket}
+  end
+
+  def handle_event("ask_empty_trash", _params, socket) do
+    {:noreply, assign(socket, :purge_target, %{type: "empty"})}
+  end
+
   def handle_event("restore_selected", _params, socket) do
     {restored, failed} =
       apply_trash_selection(socket.assigns.current_scope, selected_trash_items(socket.assigns), :restore)
@@ -128,6 +137,24 @@ defmodule TainaWeb.TrashLive do
      |> assign(:selection, MapSet.new())
      |> maybe_selection_flash(:purge, purged, failed)
      |> load_trash()}
+  end
+
+  def handle_event("confirm_purge", _params, %{assigns: %{purge_target: %{type: "empty"}}} = socket) do
+    case Ybira.empty_trash(socket.assigns.current_scope) do
+      {:ok, _counts} ->
+        {:noreply,
+         socket
+         |> assign(:purge_target, nil)
+         |> assign(:selection, MapSet.new())
+         |> put_flash(:info, gettext("A lixeira foi esvaziada."))
+         |> load_trash()}
+
+      {:error, _reason} ->
+        {:noreply,
+         socket
+         |> assign(:purge_target, nil)
+         |> put_flash(:error, gettext("Não foi possível esvaziar a lixeira."))}
+    end
   end
 
   def handle_event("confirm_purge", _params, %{assigns: %{purge_target: %{type: type, id: rkey}}} = socket) do
@@ -254,6 +281,9 @@ defmodule TainaWeb.TrashLive do
   defp purge_body(%{type: "selection"}),
     do: gettext("Os itens selecionados não poderão ser restaurados. Pastas apagam também o que está dentro delas.")
 
+  defp purge_body(%{type: "empty"}),
+    do: gettext("Todos os arquivos e pastas na lixeira serão apagados de vez e não poderão ser restaurados.")
+
   defp purge_body(_target), do: nil
 
   defp purge_item(scope, "file", rkey), do: Ybira.purge_trash_file(scope, rkey)
@@ -264,6 +294,8 @@ defmodule TainaWeb.TrashLive do
 
   defp purge_title(%{type: "selection", count: count}),
     do: ngettext("Apagar 1 item de vez?", "Apagar %{count} itens de vez?", count, count: count)
+
+  defp purge_title(%{type: "empty"}), do: gettext("Esvaziar a lixeira?")
 
   defp purge_title(_target), do: nil
 
@@ -358,11 +390,22 @@ defmodule TainaWeb.TrashLive do
         <:crumb label={gettext("Lixeira")} current />
       </.breadcrumb>
 
-      <p class="type-body-sm text-muted mb-4">{retention_line()}</p>
+      <div class="files-toolbar mb-4">
+        <p class="type-body-sm text-muted">{retention_line()}</p>
+        <.button
+          :if={@folders != [] or @items != []}
+          id="empty-trash-button"
+          kind="secondary"
+          size="sm"
+          phx-click="ask_empty_trash"
+        >
+          {gettext("Esvaziar lixeira")}
+        </.button>
+      </div>
 
       <div :if={MapSet.size(@selection) > 0} id="trash-selection-toolbar" class="selection-toolbar row between mb-4">
         <span class="selection-toolbar__count">{ngettext("1 item selecionado", "%{count} itens selecionados", MapSet.size(@selection))}</span>
-        <div class="row gap-2">
+        <div class="selection-toolbar__actions row gap-2">
           <.button kind="secondary" size="sm" phx-click="restore_selected">{gettext("Restaurar")}</.button>
           <.button kind="danger" size="sm" phx-click="ask_purge_selected">{gettext("Apagar definitivamente")}</.button>
           <.button kind="ghost" size="sm" phx-click="clear_selection">{gettext("Cancelar")}</.button>

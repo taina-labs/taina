@@ -15,6 +15,7 @@ defmodule Taina.YbiraTest do
   alias Ypy.Maraca.Tekoa
   alias Ypy.Mural.Store
   alias Ypy.Ybira.File, as: YbiraFile
+  alias Ypy.Ybira.Folder
 
   describe "upload/3" do
     test "stores the file on disk, inserts the record and updates usage" do
@@ -650,6 +651,57 @@ defmodule Taina.YbiraTest do
     end
   end
 
+  describe "list_folder_contents/3 sorting" do
+    test "ordena arquivos e pastas por nome sem diferenciar maiúsculas" do
+      scope = scope_fixture()
+      {:ok, _folder_b} = Ybira.create_folder(scope, %{name: "banana"})
+      {:ok, _folder_a} = Ybira.create_folder(scope, %{name: "Abacate"})
+      {:ok, _file_b} = Ybira.upload(scope, tmp_upload_fixture("b", "banana.txt"))
+      {:ok, _file_a} = Ybira.upload(scope, tmp_upload_fixture("a", "Abacate.txt"))
+
+      assert {:ok, %{folders: folders, files: files}} =
+               Ybira.list_folder_contents(scope, nil, sort: {:name, :asc})
+
+      assert Enum.map(folders, & &1.nome) == ["Abacate", "banana"]
+      assert Enum.map(files, & &1.nome) == ["Abacate.txt", "banana.txt"]
+    end
+
+    test "ordena arquivos por tamanho, maiores primeiro, e pastas por nome" do
+      scope = scope_fixture()
+      {:ok, _folder_b} = Ybira.create_folder(scope, %{name: "beta"})
+      {:ok, _folder_a} = Ybira.create_folder(scope, %{name: "alfa"})
+      {:ok, small} = Ybira.upload(scope, tmp_upload_fixture("x", "pequeno.txt"))
+      {:ok, big} = Ybira.upload(scope, tmp_upload_fixture("conteudo bem maior", "grande.txt"))
+      {:ok, medium} = Ybira.upload(scope, tmp_upload_fixture("medio", "medio.txt"))
+
+      assert {:ok, %{folders: folders, files: files}} =
+               Ybira.list_folder_contents(scope, nil, sort: {:size, :desc})
+
+      assert Enum.map(folders, & &1.nome) == ["alfa", "beta"]
+      assert Enum.map(files, & &1.id) == [big.id, medium.id, small.id]
+    end
+
+    test "ordena arquivos e pastas por data, mais recentes primeiro" do
+      scope = scope_fixture()
+      {:ok, older_folder} = Ybira.create_folder(scope, %{name: "antiga"})
+      {:ok, newer_folder} = Ybira.create_folder(scope, %{name: "nova"})
+      {:ok, older_file} = Ybira.upload(scope, tmp_upload_fixture("a", "antigo.txt"))
+      {:ok, newer_file} = Ybira.upload(scope, tmp_upload_fixture("b", "novo.txt"))
+
+      now = DateTime.utc_now()
+      set_inserted_at(Folder, older_folder.id, DateTime.shift(now, day: -2))
+      set_inserted_at(Folder, newer_folder.id, now)
+      set_inserted_at(YbiraFile, older_file.id, DateTime.shift(now, day: -2))
+      set_inserted_at(YbiraFile, newer_file.id, now)
+
+      assert {:ok, %{folders: folders, files: files}} =
+               Ybira.list_folder_contents(scope, nil, sort: {:date, :desc})
+
+      assert Enum.map(folders, & &1.nome) == ["nova", "antiga"]
+      assert Enum.map(files, & &1.id) == [newer_file.id, older_file.id]
+    end
+  end
+
   describe "storage_stats/1" do
     test "reports used and quota bytes for the tekoa" do
       tekoa = tekoa_fixture(%{storage_quota_bytes: 1000})
@@ -877,6 +929,14 @@ defmodule Taina.YbiraTest do
     Repo.update_all(
       from(r in schema, where: r.id == ^id),
       [set: [apagado_em: apagado_em]],
+      skip_tekoa_id: true
+    )
+  end
+
+  defp set_inserted_at(schema, id, inserted_at) do
+    Repo.update_all(
+      from(r in schema, where: r.id == ^id),
+      [set: [inserted_at: inserted_at]],
       skip_tekoa_id: true
     )
   end

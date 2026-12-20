@@ -35,6 +35,30 @@ defmodule Taina.Ybira.Trash do
     end)
   end
 
+  def empty_trash(%Scope{} = scope) do
+    Repo.with_scope(scope, fn ->
+      files =
+        Repo.all(
+          from(f in File,
+            where: f.tekoa_id == ^scope.tekoa.id and f.dono_id == ^scope.ava.id and not is_nil(f.apagado_em)
+          )
+        )
+
+      folder_ids =
+        Repo.all(
+          from(p in Folder,
+            where: p.tekoa_id == ^scope.tekoa.id and p.dono_id == ^scope.ava.id and not is_nil(p.apagado_em),
+            select: p.id
+          )
+        )
+
+      with {:ok, file_count} <- purge_files(scope.tekoa.id, files),
+           {:ok, folder_count} <- purge_folders(scope.tekoa.id, folder_ids) do
+        {:ok, %{files: file_count, folders: folder_count}}
+      end
+    end)
+  end
+
   def get_trashed_file(%Scope{} = scope, rkey) when is_binary(rkey) do
     Repo.with_scope_read(scope, fn -> trashed_file(scope, rkey) end)
   end
@@ -313,6 +337,8 @@ defmodule Taina.Ybira.Trash do
     _inserted = Storage.insert_all_in_batches(entries, HashTombstone, insert_opts)
     :ok
   end
+
+  defp purge_folders(_tekoa_id, []), do: {:ok, 0}
 
   defp purge_folders(tekoa_id, folder_ids) do
     {count, _deleted} =

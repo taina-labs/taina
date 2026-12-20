@@ -368,15 +368,33 @@ defmodule Taina.Ybira.Folders do
 
   defp normalize_sort(_other), do: {:date, :desc}
 
-  defp apply_file_sort(query, {:name, dir}), do: order_by(query, [f], [{^dir, f.nome}, {^dir, f.rkey}])
+  defp order_by_name(query, dir) do
+    query
+    |> exclude(:order_by)
+    |> order_by([row], [{^dir, fragment("LOWER(?)", row.nome)}, {^dir, row.rkey}])
+  end
 
-  defp apply_file_sort(query, {:size, dir}), do: order_by(query, [f], [{^dir, f.tamanho}, {^dir, f.rkey}])
+  defp apply_file_sort(query, {:name, dir}), do: order_by_name(query, dir)
 
-  defp apply_file_sort(query, {:date, dir}), do: order_by(query, [f], [{^dir, f.inserted_at}, {^dir, f.rkey}])
+  defp apply_file_sort(query, {:size, dir}) do
+    query
+    |> exclude(:order_by)
+    |> order_by([f], [{^dir, f.tamanho}, {^dir, f.rkey}])
+  end
 
-  defp apply_folder_sort(query, {:name, dir}), do: order_by(query, [p], [{^dir, p.nome}])
+  defp apply_file_sort(query, {:date, dir}) do
+    query
+    |> exclude(:order_by)
+    |> order_by([f], [{^dir, f.inserted_at}, {^dir, f.rkey}])
+  end
 
-  defp apply_folder_sort(query, {:date, dir}), do: order_by(query, [p], [{^dir, p.inserted_at}])
+  defp apply_folder_sort(query, {:name, dir}), do: order_by_name(query, dir)
 
-  defp apply_folder_sort(query, {:size, _dir}), do: order_by(query, [p], asc: p.nome)
+  defp apply_folder_sort(query, {:date, dir}) do
+    query
+    |> exclude(:order_by)
+    |> order_by([p], [{^dir, p.inserted_at}, {^dir, p.rkey}])
+  end
+
+  defp apply_folder_sort(query, {:size, _dir}), do: order_by_name(query, :asc)
 end

@@ -107,6 +107,60 @@
   }
 }
 
+/* barra de contexto + ordenacao/acao secundaria em Documentos e Lixeira */
+.files-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.sort-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sort-pills__item {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-control-sm);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  border: var(--border-hairline) solid var(--border-subtle);
+  background: var(--surface-default);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.sort-pills__item:hover {
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  border-color: var(--border-default);
+}
+
+.sort-pills__item--active {
+  background: color-mix(in srgb, var(--brand-primary) 16%, var(--surface-raised));
+  border-color: color-mix(in srgb, var(--brand-primary) 50%, var(--border-default));
+  color: var(--text-primary);
+}
+
+.sort-pills__item:focus-visible {
+  outline: var(--border-thick) solid var(--brand-primary);
+  outline-offset: var(--focus-ring-offset);
+}
+
+@media (max-width: 767.98px) {
+  .sort-pills__item {
+    min-height: var(--size-touch);
+  }
+}
+
 /* selo discreto da praça no tile, só no conjunto inteiro */
 .photo-grid__zone-badge {
   position: absolute;
@@ -142,6 +196,10 @@
   }
 
   .gallery-zones__pill {
+    transition: none;
+  }
+
+  .sort-pills__item {
     transition: none;
   }
 }

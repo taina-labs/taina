@@ -16,8 +16,9 @@ defmodule TainaWeb.FilesLive do
   (`data-drop-folder`, hook DnD) e soltar arquivos do sistema navega ao envio.
 
   Saíram do navegador antigo o que os boards não mostram: alternância
-  lista/grade, menu de ordenação, o seletor Praça/Casa e o mini-modal de
-  espaço (o espaço mora no cartão do hub e em /armazenamento).
+  lista/grade, o seletor Praça/Casa e o mini-modal de espaço (o espaço mora
+  no cartão do hub e em /armazenamento). A ordenação (recentes, nome,
+  tamanho) aparece em pílulas quando há mais de um item.
   """
 
   use TainaWeb, :live_view
@@ -43,14 +44,15 @@ defmodule TainaWeb.FilesLive do
     scope = socket.assigns.current_scope
     folder_rkey = params["folder_id"]
     return_to = InternalPath.from_uri(uri)
+    {sort_key, sort} = parse_sort(params["ordem"])
 
     case load_folder(scope, folder_rkey) do
       {:ok, folder} ->
         zona = zone_of(socket.assigns.live_action, folder)
 
-        case load_page(scope, folder_rkey, zona) do
+        case load_page(scope, folder_rkey, zona, sort) do
           {:ok, page} ->
-            {:noreply, assign_page(socket, folder, zona, folder_rkey, page, return_to)}
+            {:noreply, assign_page(socket, folder, zona, folder_rkey, page, return_to, sort_key, sort)}
 
           {:error, _reason} ->
             {:noreply,
@@ -95,7 +97,7 @@ defmodule TainaWeb.FilesLive do
   defp apply_zona(scope, "folder", "publicar", id), do: Ybira.publicar_folder(scope, id)
   defp apply_zona(scope, "folder", "voltar", id), do: Ybira.tirar_folder_da_praca(scope, id)
 
-  defp assign_page(socket, folder, zona, folder_rkey, page, return_to) do
+  defp assign_page(socket, folder, zona, folder_rkey, page, return_to, sort_key, sort) do
     breadcrumb =
       case folder do
         nil ->
@@ -132,6 +134,8 @@ defmodule TainaWeb.FilesLive do
     |> assign(:return_to, return_to)
     |> assign(:selection, MapSet.new())
     |> assign(:selection_zones, %{})
+    |> assign(:sort, sort)
+    |> assign(:sort_key, sort_key)
     |> assign(:zona, zona)
     |> stream(:files, page.files, reset: true)
   end
@@ -176,9 +180,9 @@ defmodule TainaWeb.FilesLive do
 
   # Na raiz, a zona filtra no banco antes da paginação. Dentro de uma pasta,
   # cada item legível aparece sem herdar a zona da pasta.
-  defp load_page(scope, folder_rkey, zona) do
+  defp load_page(scope, folder_rkey, zona, sort) do
     with {:ok, %{folders: folders, files: files, next_cursor: next_cursor}} <-
-           Ybira.list_folder_contents(scope, folder_rkey, zona: zona),
+           Ybira.list_folder_contents(scope, folder_rkey, zona: zona, sort: sort),
          {:ok, members} <- Maraca.list_members(scope) do
       {:ok,
        %{
@@ -235,11 +239,7 @@ defmodule TainaWeb.FilesLive do
 
   # Recarrega a pasta atual reaproveitando o handle_params.
   defp refresh(socket) do
-    to =
-      case socket.assigns.folder_rkey do
-        nil -> zone_path(socket.assigns.zona)
-        folder_rkey -> ~p"/documentos/pasta/#{folder_rkey}"
-      end
+    to = listing_path(socket.assigns.folder_rkey, socket.assigns.zona, socket.assigns.sort_key)
 
     push_patch(socket, to: to)
   end
@@ -269,12 +269,13 @@ defmodule TainaWeb.FilesLive do
 
   @impl true
   def handle_event("load_more", _params, socket) do
-    %{next_cursor: offset, folder_rkey: folder_rkey, zona: zona} = socket.assigns
+    %{next_cursor: offset, folder_rkey: folder_rkey, sort: sort, zona: zona} = socket.assigns
 
     if offset do
       case Ybira.list_folder_contents(socket.assigns.current_scope, folder_rkey,
              zona: zona,
-             offset: offset
+             offset: offset,
+             sort: sort
            ) do
         {:ok, %{files: files, next_cursor: next_cursor}} ->
           {:noreply,
@@ -649,22 +650,22 @@ defmodule TainaWeb.FilesLive do
 
       <% # Linha de contexto da raiz (boards): contagem na praça, ensino na casa.
       %>
-      <p
-        :if={is_nil(@folder) and @item_count > 0 and @zona == :praca}
-        class="type-body-sm text-muted mb-4"
-      >
-        {ngettext("1 item na praça", "%{count} itens na praça", @item_count)}
-      </p>
-      <p
-        :if={is_nil(@folder) and @item_count > 0 and @zona == :casa}
-        class="type-body-sm text-muted mb-4"
-      >
-        {gettext("Só você vê o que está na casa.")}
-      </p>
+      <div :if={is_nil(@folder) and @item_count > 0} class="files-toolbar mb-4">
+        <p :if={@zona == :praca} class="type-body-sm text-muted">
+          {ngettext("1 item na praça", "%{count} itens na praça", @item_count)}
+        </p>
+        <p :if={@zona == :casa} class="type-body-sm text-muted">
+          {gettext("Só você vê o que está na casa.")}
+        </p>
+        <.sort_pills :if={@item_count > 1} folder_rkey={@folder_rkey} zona={@zona} sort_key={@sort_key} />
+      </div>
 
-      <div :if={@folder} class="col gap-1 mb-4">
-        <h2 class="type-h2">{@folder.nome}</h2>
-        <p class="type-caption text-muted">{folder_meta(@file_count, @folder.updated_at)}</p>
+      <div :if={@folder} class="files-toolbar mb-4">
+        <div class="col gap-1">
+          <h2 class="type-h2">{@folder.nome}</h2>
+          <p class="type-caption text-muted">{folder_meta(@file_count, @folder.updated_at)}</p>
+        </div>
+        <.sort_pills :if={@item_count > 1} folder_rkey={@folder_rkey} zona={@zona} sort_key={@sort_key} />
       </div>
 
       <div :if={MapSet.size(@selection) > 0} id="files-selection-toolbar" class="selection-toolbar row between mb-4">
@@ -881,6 +882,26 @@ defmodule TainaWeb.FilesLive do
         on_cancel={JS.push("close_modal")}
       />
     </Layouts.service>
+    """
+  end
+
+  attr :folder_rkey, :string, default: nil
+  attr :sort_key, :string, required: true
+  attr :zona, :atom, required: true
+
+  defp sort_pills(assigns) do
+    ~H"""
+    <nav id="files-sort" class="sort-pills" aria-label={gettext("Ordenar itens")}>
+      <.link
+        :for={{key, label} <- sort_options()}
+        id={"files-sort-#{key}"}
+        patch={listing_path(@folder_rkey, @zona, key)}
+        class={sort_pill_class(@sort_key, key)}
+        aria-current={(@sort_key == key && "true") || nil}
+      >
+        {label}
+      </.link>
+    </nav>
     """
   end
 

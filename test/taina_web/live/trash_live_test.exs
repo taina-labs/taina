@@ -7,6 +7,8 @@ defmodule TainaWeb.TrashLiveTest do
   alias Taina.Repo
   alias Taina.Scope
   alias Taina.Ybira
+  alias Ypy.Ybira.File, as: YbiraFile
+  alias Ypy.Ybira.Folder
 
   setup do
     tekoa = tekoa_fixture()
@@ -69,6 +71,74 @@ defmodule TainaWeb.TrashLiveTest do
 
     assert html =~ "A lixeira está vazia"
     assert html =~ "Nada foi apagado. O que você apagar aparece aqui por 30 dias antes de sumir de vez."
+  end
+
+  # --- esvaziar lixeira ---
+
+  test "botão de esvaziar lixeira aparece só quando há itens na lixeira", %{
+    conn: conn,
+    scope: scope,
+    ava: ava,
+    trashed_file: file
+  } do
+    {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/lixeira")
+    assert has_element?(lv, "#empty-trash-button", "Esvaziar lixeira")
+
+    {:ok, _} = Ybira.restore_file(scope, file.rkey)
+    {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/lixeira")
+    refute has_element?(lv, "#empty-trash-button")
+
+    {:ok, folder} = Ybira.create_folder(scope, %{name: "velha"})
+    {:ok, :deleted} = Ybira.delete_folder(scope, folder.rkey)
+
+    {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/lixeira")
+    assert has_element?(lv, "#empty-trash-button")
+  end
+
+  test "esvaziar lixeira pede confirmação e apaga só os itens do morador", %{
+    conn: conn,
+    scope: scope,
+    ava: ava,
+    trashed_file: file
+  } do
+    other_scope =
+      scope.tekoa
+      |> active_ava_fixture(%{username: "outra"})
+      |> Scope.new(scope.tekoa)
+
+    {:ok, theirs} = Ybira.upload(other_scope, tmp_upload_fixture("dela", "dela.txt"))
+    {:ok, _} = Ybira.delete_file(other_scope, theirs.rkey)
+
+    {:ok, folder} = Ybira.create_folder(scope, %{name: "velha"})
+    {:ok, inside} = Ybira.upload(scope, tmp_upload_fixture("dentro", "dentro.txt"), folder_rkey: folder.rkey)
+    {:ok, :deleted} = Ybira.delete_folder(scope, folder.rkey)
+
+    {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/documentos/lixeira")
+
+    lv |> element("#empty-trash-button") |> render_click()
+
+    assert has_element?(lv, "#confirm-purge .dialog__title", "Esvaziar a lixeira?")
+
+    assert has_element?(
+             lv,
+             "#confirm-purge .dialog__body",
+             "Todos os arquivos e pastas na lixeira serão apagados de vez e não poderão ser restaurados."
+           )
+
+    lv |> element(~S(#confirm-purge button[phx-click="confirm_purge"])) |> render_click()
+
+    html = render(lv)
+    assert html =~ "A lixeira foi esvaziada."
+    assert html =~ "A lixeira está vazia"
+
+    refute Repo.get(YbiraFile, file.id, skip_tekoa_id: true)
+    refute Repo.get(YbiraFile, inside.id, skip_tekoa_id: true)
+    refute Repo.get(Folder, folder.id, skip_tekoa_id: true)
+    assert {:ok, %{items: []}} = Ybira.list_trash(scope)
+    assert {:ok, []} = Ybira.list_trash_folders(scope)
+
+    assert {:ok, %{items: [kept]}} = Ybira.list_trash(other_scope)
+    assert kept.rkey == theirs.rkey
   end
 
   # --- fluxos preservados ---
