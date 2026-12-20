@@ -64,6 +64,7 @@ defmodule TainaWeb.GalleryLive do
      |> assign(:timeline_error, false)
      |> assign(:timeline_stale, true)
      |> assign(:timeline_zona, nil)
+     |> assign(:viewer_confirm, nil)
      |> assign(:viewer_error, false)
      |> assign(:viewer_rkey, nil)
      |> assign(:zona, :tudo)
@@ -102,10 +103,14 @@ defmodule TainaWeb.GalleryLive do
     socket
     |> assign(:current, nil)
     |> assign(:timeline_stale, true)
+    |> assign(:viewer_confirm, nil)
   end
 
   defp ensure_grid(socket) do
-    socket = assign(socket, :timeline_stale, true)
+    socket =
+      socket
+      |> assign(:timeline_stale, true)
+      |> assign(:viewer_confirm, nil)
 
     case Jaci.list_photos(socket.assigns.current_scope, zona: zona_filter(socket.assigns.zona)) do
       {:ok, %{items: photos, next_cursor: cursor}} ->
@@ -132,10 +137,14 @@ defmodule TainaWeb.GalleryLive do
     socket
     |> assign(:current, nil)
     |> assign(:grid_stale, true)
+    |> assign(:viewer_confirm, nil)
   end
 
   defp ensure_timeline(socket) do
-    socket = assign(socket, :grid_stale, true)
+    socket =
+      socket
+      |> assign(:grid_stale, true)
+      |> assign(:viewer_confirm, nil)
 
     case Jaci.timeline(socket.assigns.current_scope, zona: zona_filter(socket.assigns.zona)) do
       {:ok, %{groups: groups, next_cursor: cursor}} ->
@@ -235,7 +244,10 @@ defmodule TainaWeb.GalleryLive do
   defp month_name(12), do: gettext("dezembro")
 
   defp open_viewer(socket, rkey) do
-    socket = assign(socket, :viewer_rkey, rkey)
+    socket =
+      socket
+      |> assign(:viewer_rkey, rkey)
+      |> assign(:viewer_confirm, nil)
 
     case Ybira.get_file(socket.assigns.current_scope, rkey) do
       {:ok, file} ->
@@ -255,6 +267,46 @@ defmodule TainaWeb.GalleryLive do
         socket
         |> assign(:current, nil)
         |> assign(:viewer_error, true)
+    end
+  end
+
+  # O dono do arquivo e quem pode publicar, voltar para a casa ou remover.
+  # Compara o dono do registro com a Ava do scope, sem atalho de zelador.
+  defp viewer_owner?(scope, file) do
+    file != nil and scope != nil and scope.ava != nil and file.dono_id == scope.ava.id
+  end
+
+  # Tira a foto atual da trilha e escolhe a proxima na mesma sequencia: o
+  # item que ocupou o mesmo indice, ou o ultimo quando a trilha encurtou.
+  defp remove_and_next_rkey(photo_ids, rkey) do
+    index = Enum.find_index(photo_ids, &(&1 == rkey))
+    remaining = Enum.reject(photo_ids, &(&1 == rkey))
+
+    if remaining == [] do
+      {[], nil}
+    else
+      next_rkey = Enum.at(remaining, min(index || 0, length(remaining) - 1))
+      {remaining, next_rkey}
+    end
+  end
+
+  # Publicar/remover muda a trilha: segue para a proxima foto ou fecha para
+  # a aba de origem. A grade e a linha do tempo ficam velhas de proposito e
+  # recarregam quando a pessoa volta para elas.
+  defp advance_or_close_viewer(socket, rkey) do
+    {remaining, next_rkey} = remove_and_next_rkey(socket.assigns.photo_ids, rkey)
+
+    socket =
+      socket
+      |> assign(:grid_stale, true)
+      |> assign(:photo_ids, remaining)
+      |> assign(:timeline_stale, true)
+      |> assign(:viewer_confirm, nil)
+
+    if is_binary(next_rkey) do
+      Phoenix.LiveView.push_patch(socket, to: ~p"/galeria/#{next_rkey}")
+    else
+      Phoenix.LiveView.push_patch(socket, to: gallery_path(socket.assigns.last_tab, socket.assigns.zona))
     end
   end
 
@@ -348,13 +400,117 @@ defmodule TainaWeb.GalleryLive do
     end
   end
 
-  # Setas e Escape do visualizador: o board não tem barra de ações nem
-  # sobreposição, então a navegação é direta.
-  def handle_event("prev", _params, socket), do: {:noreply, step(socket, -1)}
-  def handle_event("next", _params, socket), do: {:noreply, step(socket, +1)}
+  # Setas e Escape do visualizador: o hook ignora as teclas com um dialogo
+  # ou menu aberto, entao aqui a navegacao e direta.
+  def handle_event("prev", _params, socket) do
+    {:noreply, socket |> assign(:viewer_confirm, nil) |> step(-1)}
+  end
+
+  def handle_event("next", _params, socket) do
+    {:noreply, socket |> assign(:viewer_confirm, nil) |> step(+1)}
+  end
 
   def handle_event("close", _params, socket) do
+    socket = assign(socket, :viewer_confirm, nil)
+
     {:noreply, Phoenix.LiveView.push_patch(socket, to: gallery_path(socket.assigns.last_tab, socket.assigns.zona))}
+  end
+
+  def handle_event("close_viewer_confirm", _params, socket) do
+    {:noreply, assign(socket, :viewer_confirm, nil)}
+  end
+
+  def handle_event("ask_viewer_publish", _params, socket) do
+    if viewer_owner?(socket.assigns.current_scope, socket.assigns.current) and
+         socket.assigns.current.zona == :casa do
+      {:noreply, assign(socket, :viewer_confirm, :publish)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("ask_viewer_delete", _params, socket) do
+    if viewer_owner?(socket.assigns.current_scope, socket.assigns.current) do
+      {:noreply, assign(socket, :viewer_confirm, :delete)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("confirm_viewer_publish", _params, %{assigns: %{current: %{rkey: rkey} = current}} = socket) do
+    if viewer_owner?(socket.assigns.current_scope, current) do
+      case Ybira.publicar_file(socket.assigns.current_scope, rkey) do
+        {:ok, updated} ->
+          socket =
+            socket
+            |> assign(:grid_stale, true)
+            |> assign(:timeline_stale, true)
+            |> assign(:viewer_confirm, nil)
+            |> Phoenix.LiveView.put_flash(:info, gettext("Publicado na praça."))
+
+          after_viewer_zone_change(socket, updated, rkey, :casa)
+
+        {:error, _reason} ->
+          {:noreply,
+           socket
+           |> assign(:viewer_confirm, nil)
+           |> Phoenix.LiveView.put_flash(:error, gettext("Não foi possível publicar na praça."))}
+      end
+    else
+      {:noreply, assign(socket, :viewer_confirm, nil)}
+    end
+  end
+
+  def handle_event("confirm_viewer_publish", _params, socket) do
+    {:noreply, assign(socket, :viewer_confirm, nil)}
+  end
+
+  def handle_event("viewer_unpublish", _params, %{assigns: %{current: %{rkey: rkey} = current}} = socket) do
+    if viewer_owner?(socket.assigns.current_scope, current) do
+      case Ybira.tirar_file_da_praca(socket.assigns.current_scope, rkey) do
+        {:ok, updated} ->
+          socket =
+            socket
+            |> assign(:grid_stale, true)
+            |> assign(:timeline_stale, true)
+            |> assign(:viewer_confirm, nil)
+            |> Phoenix.LiveView.put_flash(:info, gettext("Tirado da praça."))
+
+          after_viewer_zone_change(socket, updated, rkey, :praca)
+
+        {:error, _reason} ->
+          {:noreply,
+           socket
+           |> assign(:viewer_confirm, nil)
+           |> Phoenix.LiveView.put_flash(:error, gettext("Não foi possível tirar da praça."))}
+      end
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("viewer_unpublish", _params, socket), do: {:noreply, socket}
+
+  def handle_event("confirm_viewer_delete", _params, %{assigns: %{current: %{rkey: rkey} = current}} = socket) do
+    if viewer_owner?(socket.assigns.current_scope, current) do
+      case Ybira.delete_file(socket.assigns.current_scope, rkey) do
+        {:ok, _file} ->
+          socket = Phoenix.LiveView.put_flash(socket, :info, gettext("Arquivo movido para a lixeira."))
+          {:noreply, advance_or_close_viewer(socket, rkey)}
+
+        {:error, _reason} ->
+          {:noreply,
+           socket
+           |> assign(:viewer_confirm, nil)
+           |> Phoenix.LiveView.put_flash(:error, gettext("Não foi possível remover o arquivo."))}
+      end
+    else
+      {:noreply, assign(socket, :viewer_confirm, nil)}
+    end
+  end
+
+  def handle_event("confirm_viewer_delete", _params, socket) do
+    {:noreply, assign(socket, :viewer_confirm, nil)}
   end
 
   def handle_event("retry", _params, socket) do
@@ -370,6 +526,14 @@ defmodule TainaWeb.GalleryLive do
   # que diz quem cuida da máquina. Web não abre conversa com ninguém.
   def handle_event("contact", _params, socket) do
     {:noreply, Phoenix.LiveView.push_navigate(socket, to: ~p"/saude")}
+  end
+
+  defp after_viewer_zone_change(%{assigns: %{zona: removed_zona}} = socket, _updated, rkey, removed_zona) do
+    {:noreply, advance_or_close_viewer(socket, rkey)}
+  end
+
+  defp after_viewer_zone_change(socket, updated, _rkey, _removed_zona) do
+    {:noreply, assign(socket, :current, updated)}
   end
 
   # --- zonas casa/praca (RFC_003 D1/D2) ---
@@ -437,6 +601,7 @@ defmodule TainaWeb.GalleryLive do
       assigns.g
       |> Map.put_new(:return_to, ~p"/galeria")
       |> Map.put_new(:last_tab, :grid)
+      |> Map.put_new(:viewer_confirm, nil)
 
     assigns =
       assigns
@@ -583,6 +748,69 @@ defmodule TainaWeb.GalleryLive do
       link={url(~p"/files/#{@g.current.rkey}")}
       src={~p"/files/#{@g.current.rkey}"}
       src_md={~p"/files/#{@g.current.rkey}/thumbnail/md"}
+    >
+      <:actions>
+        <.icon_button
+          id="viewer-download"
+          name="download"
+          label={gettext("Baixar")}
+          href={~p"/files/#{@g.current.rkey}"}
+          download={@g.current.nome}
+        />
+        <.actions_menu
+          id={"viewer-actions-#{@g.current.rkey}"}
+          label={gettext("Mais opções")}
+          title={@g.current.nome}
+        >
+          <:item icon="file" navigate={~p"/documentos/#{@g.current.rkey}"}>
+            {gettext("Ver detalhes")}
+          </:item>
+          <:item
+            :if={viewer_owner?(@g.current_scope, @g.current) and @g.current.zona == :casa}
+            icon="share"
+            click={JS.push("ask_viewer_publish")}
+          >
+            {gettext("Publicar na praça")}
+          </:item>
+          <:item
+            :if={viewer_owner?(@g.current_scope, @g.current) and @g.current.zona == :praca}
+            icon="casa"
+            click={JS.push("viewer_unpublish")}
+          >
+            {gettext("Voltar para a casa")}
+          </:item>
+          <:item
+            :if={viewer_owner?(@g.current_scope, @g.current)}
+            icon="trash"
+            kind="danger"
+            click={JS.push("ask_viewer_delete")}
+          >
+            {gettext("Remover")}
+          </:item>
+        </.actions_menu>
+      </:actions>
+    </.viewer>
+
+    <.dialog
+      id="viewer-confirm-publish"
+      show={@g.current != nil and @g.viewer_confirm == :publish}
+      kind="confirm"
+      title={gettext("Publicar na praça?")}
+      body={gettext("Todos os moradores vão poder ver e baixar este arquivo. Você pode voltar para a casa depois.")}
+      cancel_label={gettext("Deixar na casa")}
+      confirm_label={gettext("Publicar")}
+      on_confirm="confirm_viewer_publish"
+      on_cancel={JS.push("close_viewer_confirm")}
+    />
+
+    <.dialog
+      id="viewer-confirm-delete"
+      show={@g.current != nil and @g.viewer_confirm == :delete}
+      kind="destructive"
+      title={@g.current && gettext("Remover %{name}?", name: @g.current.nome)}
+      body={gettext("O arquivo vai para a lixeira e some de vez depois de 30 dias.")}
+      on_confirm="confirm_viewer_delete"
+      on_cancel={JS.push("close_viewer_confirm")}
     />
 
     <div

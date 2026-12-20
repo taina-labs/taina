@@ -345,6 +345,155 @@ defmodule TainaWeb.GalleryLiveTest do
     end
   end
 
+  describe "ações do visualizador" do
+    test "nao-dono em foto da praca ve baixar e detalhes, sem ações de dono", %{
+      conn: conn,
+      scope: scope,
+      first: first
+    } do
+      {:ok, _} = Ybira.publicar_file(scope, first.rkey)
+      outra = active_ava_fixture(scope.tekoa, %{username: "outra"})
+
+      {:ok, lv, _html} = conn |> log_in(outra) |> live(~p"/galeria/#{first.rkey}")
+
+      assert has_element?(lv, ~s(#viewer-download[href="/files/#{first.rkey}"][download]))
+
+      assert has_element?(
+               lv,
+               ~s(#viewer-actions-#{first.rkey}-panel a[href="/documentos/#{first.rkey}"]),
+               "Ver detalhes"
+             )
+
+      refute has_element?(lv, "#viewer-actions-#{first.rkey}-panel", "Publicar na praça")
+      refute has_element?(lv, "#viewer-actions-#{first.rkey}-panel", "Voltar para a casa")
+      refute has_element?(lv, "#viewer-actions-#{first.rkey}-panel", "Remover")
+    end
+
+    test "dono em Tudo publica e volta para a casa sem sair da foto", %{
+      conn: conn,
+      ava: ava,
+      first: first
+    } do
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/galeria/#{first.rkey}")
+
+      assert has_element?(lv, "#viewer-actions-#{first.rkey}-panel", "Publicar na praça")
+      refute has_element?(lv, "#viewer-actions-#{first.rkey}-panel", "Voltar para a casa")
+
+      render_click(lv, "ask_viewer_publish")
+
+      assert has_element?(lv, "#viewer-confirm-publish")
+      assert has_element?(lv, "#viewer-confirm-publish .dialog__title", "Publicar na praça?")
+
+      render_click(lv, "confirm_viewer_publish")
+
+      assert render(lv) =~ "Publicado na praça."
+      assert has_element?(lv, "#viewer-full-swap")
+      assert has_element?(lv, ".viewer__caption", "na praça")
+      assert has_element?(lv, "#viewer-actions-#{first.rkey}-panel", "Voltar para a casa")
+      refute has_element?(lv, "#viewer-actions-#{first.rkey}-panel", "Publicar na praça")
+
+      render_click(lv, "viewer_unpublish")
+
+      assert render(lv) =~ "Tirado da praça."
+      assert has_element?(lv, ".viewer__caption", "na casa")
+      assert has_element?(lv, "#viewer-actions-#{first.rkey}-panel", "Publicar na praça")
+      refute has_element?(lv, "#viewer-actions-#{first.rkey}-panel", "Voltar para a casa")
+    end
+
+    test "dono filtrando a casa publica e avança para a próxima foto da casa", %{
+      conn: conn,
+      ava: ava,
+      first: first,
+      second: second
+    } do
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/galeria?zona=casa")
+
+      lv |> element(~s(a[href="/galeria/#{second.rkey}"])) |> render_click()
+      assert_patch(lv, ~p"/galeria/#{second.rkey}")
+
+      render_click(lv, "ask_viewer_publish")
+      render_click(lv, "confirm_viewer_publish")
+
+      assert_patch(lv, ~p"/galeria/#{first.rkey}")
+      assert has_element?(lv, ".viewer__caption", "primeira.jpg")
+    end
+
+    test "dono filtrando a casa e publicando a última foto fecha para a casa", %{
+      conn: conn,
+      ava: ava,
+      scope: scope,
+      first: first,
+      second: second
+    } do
+      {:ok, _} = Ybira.delete_file(scope, second.rkey)
+
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/galeria?zona=casa")
+
+      lv |> element(~s(a[href="/galeria/#{first.rkey}"])) |> render_click()
+      assert_patch(lv, ~p"/galeria/#{first.rkey}")
+
+      render_click(lv, "ask_viewer_publish")
+      render_click(lv, "confirm_viewer_publish")
+
+      assert_patch(lv, ~p"/galeria?zona=casa")
+      refute has_element?(lv, "#viewer")
+    end
+
+    test "dono filtrando a praça e tirando a última foto fecha para a praça", %{
+      conn: conn,
+      ava: ava,
+      scope: scope,
+      first: first
+    } do
+      {:ok, _} = Ybira.publicar_file(scope, first.rkey)
+
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/galeria?zona=praca")
+
+      lv |> element(~s(a[href="/galeria/#{first.rkey}"])) |> render_click()
+      assert_patch(lv, ~p"/galeria/#{first.rkey}")
+
+      render_click(lv, "viewer_unpublish")
+
+      assert_patch(lv, ~p"/galeria?zona=praca")
+      refute has_element?(lv, "#viewer")
+    end
+
+    test "dono remove pelo diálogo destrutivo, avança e fecha na última", %{
+      conn: conn,
+      ava: ava,
+      first: first,
+      second: second
+    } do
+      {:ok, lv, _html} = conn |> log_in(ava) |> live(~p"/galeria")
+
+      lv |> element(~s(a[href="/galeria/#{second.rkey}"])) |> render_click()
+      assert_patch(lv, ~p"/galeria/#{second.rkey}")
+
+      render_click(lv, "ask_viewer_delete")
+
+      assert has_element?(lv, "#viewer-confirm-delete")
+      assert has_element?(lv, "#viewer-confirm-delete .dialog__title", "Remover segunda.jpg?")
+
+      assert has_element?(
+               lv,
+               "#viewer-confirm-delete .dialog__body",
+               "O arquivo vai para a lixeira e some de vez depois de 30 dias."
+             )
+
+      render_click(lv, "confirm_viewer_delete")
+
+      assert_patch(lv, ~p"/galeria/#{first.rkey}")
+      assert has_element?(lv, ".viewer__caption", "primeira.jpg")
+      assert render(lv) =~ "Arquivo movido para a lixeira."
+
+      render_click(lv, "ask_viewer_delete")
+      render_click(lv, "confirm_viewer_delete")
+
+      assert_patch(lv, ~p"/galeria")
+      refute has_element?(lv, "#viewer")
+    end
+  end
+
   # O formato do board ("4 de outubro"): mesma regra do group_title/1 da tela.
   defp dia_escrito(date) do
     meses = ~W(janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro)

@@ -56,6 +56,14 @@ const Clipboard = {
 };
 
 // Navegação do visualizador de fotos: setas/Esc no teclado e swipe no touch.
+function hasOpenOverlay(doc) {
+  return Boolean(
+    doc.querySelector(
+      ".dialog, .sheet, .actions-menu__trigger[aria-expanded='true']",
+    ),
+  );
+}
+
 const ViewerNav = {
   mounted() {
     // Foco entra no visualizador: sem isso o Tab caminha pela tela atrás do
@@ -63,6 +71,7 @@ const ViewerNav = {
     this.el.querySelector("#viewer-close")?.focus();
 
     this.onKey = (e) => {
+      if (hasOpenOverlay(document)) return;
       // e.repeat: tecla segurada não pode spammar o servidor (cada seta é um
       // get_file + patch).
       if (e.repeat) return;
@@ -77,6 +86,11 @@ const ViewerNav = {
     this.el.addEventListener(
       "touchstart",
       (e) => {
+        if (hasOpenOverlay(document)) {
+          this.startX = null;
+          this.startY = null;
+          return;
+        }
         this.startX = e.touches[0].clientX;
         this.startY = e.touches[0].clientY;
       },
@@ -85,7 +99,11 @@ const ViewerNav = {
     this.el.addEventListener(
       "touchend",
       (e) => {
-        if (this.startX === null) return;
+        if (this.startX === null || hasOpenOverlay(document)) {
+          this.startX = null;
+          this.startY = null;
+          return;
+        }
         const dx = e.changedTouches[0].clientX - this.startX;
         const dy = e.changedTouches[0].clientY - this.startY;
         // Gesto nascido na beira da tela é do navegador (voltar), não nosso:

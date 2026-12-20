@@ -35,9 +35,8 @@ defmodule TainaWeb.UI.Media do
   ("Nome, data, na praça" + "3 de 24"). `ViewerNav` cuida de teclado/swipe;
   o servidor decide (eventos `prev`/`next`/`close` da tela).
 
-  O board não tem barra de ações no visualizador: baixar, publicar e remover
-  moram na tela do documento (`/documentos/:id`), que é o mesmo arquivo com
-  os controles por extenso.
+  O slot opcional `:actions` renderiza as ações no canto direito do cabeçalho
+  (baixar, menu de ações); sem o slot, o cabeçalho mostra só o fechar.
 
   Os caminhos (arquivo, thumb `md`, link do FullSwap) são construídos pela
   tela com `~p`/`url` - nada de URL mágica aqui.
@@ -50,7 +49,11 @@ defmodule TainaWeb.UI.Media do
         link={url(~p"/files/\#{@current.rkey}")}
         src={~p"/files/\#{@current.rkey}"}
         src_md={~p"/files/\#{@current.rkey}/thumbnail/md"}
-      />
+      >
+        <:actions>
+          <button type="button">Baixar</button>
+        </:actions>
+      </.viewer>
   """
   attr :file, :any, required: true, doc: "arquivo Ybira da foto atual (nome, mime, tamanho, inserted_at)"
   attr :photo_ids, :list, default: [], doc: "rkeys da sequência atual (grade ou linha inteira)"
@@ -59,6 +62,7 @@ defmodule TainaWeb.UI.Media do
   attr :src, :string, required: true, doc: "URL do original (vídeo)"
   attr :src_md, :string, required: true, doc: "URL da rendição md (viewer carrega ela primeiro)"
   attr :rest, :global
+  slot :actions, doc: "acoes no canto direito do cabecalho do visualizador"
 
   def viewer(assigns) do
     ~H"""
@@ -71,8 +75,11 @@ defmodule TainaWeb.UI.Media do
       phx-hook="ViewerNav"
       {@rest}
     >
-      <header class="row p-4">
+      <header class="row between gap-2 p-4">
         <.icon_button name="close" label={gettext("Fechar")} id="viewer-close" phx-click="close" />
+        <div :if={@actions != []} class="viewer__actions row gap-1">
+          {render_slot(@actions)}
+        </div>
       </header>
 
       <div class="viewer__stage">

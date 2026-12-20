@@ -25,6 +25,23 @@ defmodule TainaWeb.UI.MediaTest do
     """
   end
 
+  defp viewer_with_actions_component(assigns) do
+    ~H"""
+    <.viewer
+      file={@file}
+      photo_ids={@photo_ids}
+      zona={@zona}
+      link="/files/abc"
+      src="/files/abc"
+      src_md="/files/abc/thumbnail/md"
+    >
+      <:actions>
+        <button id="test-viewer-action" type="button">Baixar</button>
+      </:actions>
+    </.viewer>
+    """
+  end
+
   defp dropzone_component(assigns) do
     ~H"""
     <.dropzone
@@ -131,6 +148,15 @@ defmodule TainaWeb.UI.MediaTest do
 
     assert html =~ "trilha-da-praia.jpg, 04/10/2026, na praça"
     assert html =~ "2 de 2"
+  end
+
+  test "viewer: slot :actions rende as ações no cabeçalho" do
+    assigns = %{file: @viewer_file, photo_ids: ["bcd", "abc"], zona: :casa}
+    html = render_component(&viewer_with_actions_component/1, assigns)
+
+    assert html =~ "viewer__actions"
+    assert html =~ ~S(id="test-viewer-action")
+    assert html =~ "Baixar"
   end
 
   test "viewer: full swap só dentro do techo do Pi; sem troca de imagem fora" do

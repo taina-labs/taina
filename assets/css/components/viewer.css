@@ -13,6 +13,9 @@
 
 /* header do visualizador: desce abaixo do notch/status bar do iOS */
 .viewer > header {
+  position: relative;
+  z-index: var(--z-base);
+  align-items: center;
   padding-top: calc(var(--space-4) + var(--safe-top-bar));
   padding-right: calc(var(--space-4) + var(--safe-right));
   padding-bottom: var(--space-4);
