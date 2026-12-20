@@ -16,6 +16,7 @@ defmodule TainaWeb.InviteLive do
   use TainaWeb, :live_view
 
   alias Taina.Maraca
+  alias Taina.Maraca.Convite
   alias TainaWeb.InternalPath
   alias TainaWeb.InviteLink
   alias TainaWeb.Layouts
@@ -28,7 +29,12 @@ defmodule TainaWeb.InviteLive do
       {:ok,
        socket
        |> assign(:app_url, nil)
+       |> assign(:created_group, nil)
+       |> assign(:errors, %{})
        |> assign(:invite_url, nil)
+       |> assign(:label, "")
+       |> assign(:max_uses, Integer.to_string(Convite.default_max_uses()))
+       |> assign(:mode, "individual")
        |> assign(:page_title, gettext("Convidar moradores"))
        |> assign(:return_to, InternalPath.return_to(params["return_to"], ~p"/moradores"))
        |> assign(:role, "morador")}
@@ -39,6 +45,16 @@ defmodule TainaWeb.InviteLive do
        |> Phoenix.LiveView.redirect(to: ~p"/")}
     end
   end
+
+  @impl true
+  def handle_event("set_mode", %{"mode" => mode}, socket) when mode in ~W(individual group) do
+    {:noreply,
+     socket
+     |> assign(:errors, %{})
+     |> assign(:mode, mode)}
+  end
+
+  def handle_event("set_mode", _params, socket), do: {:noreply, socket}
 
   # O rádio nativo do RadioCard manda o form inteiro no phx-change; o estado
   # do papel vive no to_form (o card reflete o valor, igual ao HTML).
@@ -51,6 +67,25 @@ defmodule TainaWeb.InviteLive do
     {:noreply, socket}
   end
 
+  @impl true
+  def handle_event("validate_group", %{"group_invite" => params}, socket) do
+    {:noreply, assign_group_form(socket, group_form(params))}
+  end
+
+  def handle_event("validate_group", _params, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_event("generate_group", %{"group_invite" => params}, socket) do
+    {:noreply, submit_group_invite(socket, group_form(params))}
+  end
+
+  def handle_event("generate_group", _params, socket) do
+    params = %{"label" => socket.assigns.label, "max_uses" => socket.assigns.max_uses}
+
+    {:noreply, submit_group_invite(socket, group_form(params))}
+  end
+
+  @impl true
   def handle_event("generate", _params, socket) do
     scope = socket.assigns.current_scope
     role = String.to_existing_atom(socket.assigns.role)
@@ -61,8 +96,9 @@ defmodule TainaWeb.InviteLive do
 
         {:noreply,
          socket
-         |> assign(:invite_url, invite_url)
          |> assign(:app_url, InviteLink.deep_link(token))
+         |> assign(:created_group, nil)
+         |> assign(:invite_url, invite_url)
          |> Phoenix.LiveView.put_flash(:info, gettext("Convite criado. Envie o link para a pessoa."))}
 
       {:error, _reason} ->
@@ -89,8 +125,119 @@ defmodule TainaWeb.InviteLive do
   end
 
   def handle_event("reset", _params, socket) do
-    {:noreply, socket |> assign(:invite_url, nil) |> assign(:app_url, nil)}
+    {:noreply,
+     socket
+     |> assign(:app_url, nil)
+     |> assign(:created_group, nil)
+     |> assign(:errors, %{})
+     |> assign(:invite_url, nil)}
   end
+
+  defp assign_group_form(socket, form) do
+    socket
+    |> assign(:errors, form.errors)
+    |> assign(:label, form.label)
+    |> assign(:max_uses, form.max_uses)
+  end
+
+  defp submit_group_invite(socket, %{errors: errors} = form) when map_size(errors) == 0 do
+    scope = socket.assigns.current_scope
+
+    case Maraca.create_group_invite(scope.ava, scope.tekoa,
+           label: form.values.label,
+           max_uses: form.values.max_uses
+         ) do
+      {:ok, %{convite: convite, token: token}} ->
+        socket
+        |> assign(:app_url, InviteLink.deep_link(token))
+        |> assign(:created_group, %{label: convite.label, max_uses: convite.max_uses})
+        |> assign(:errors, %{})
+        |> assign(:invite_url, url(~p"/convite/#{token}"))
+        |> assign(:label, convite.label || "")
+        |> assign(:max_uses, Integer.to_string(convite.max_uses))
+        |> Phoenix.LiveView.put_flash(
+          :info,
+          gettext("Convite coletivo criado. Compartilhe o link com o grupo.")
+        )
+
+      {:error, _reason} ->
+        Phoenix.LiveView.put_flash(
+          socket,
+          :error,
+          gettext("Não foi possível gerar o convite. Tente de novo.")
+        )
+    end
+  end
+
+  defp submit_group_invite(socket, form), do: assign_group_form(socket, form)
+
+  defp group_form(params) do
+    max_uses = params |> Map.get("max_uses", "") |> String.trim()
+    label = Map.get(params, "label", "")
+
+    max_uses_result = parse_max_uses(max_uses)
+    label_result = parse_label(label)
+
+    %{
+      errors: group_errors(max_uses_result, label_result),
+      label: label,
+      max_uses: max_uses,
+      values: %{
+        label: ok_value(label_result),
+        max_uses: ok_value(max_uses_result)
+      }
+    }
+  end
+
+  defp group_errors(max_uses_result, label_result) do
+    Enum.reduce(
+      [
+        {:max_uses, max_uses_result, gettext("Escolha um número entre 2 e 30.")},
+        {:label, label_result, gettext("Use no máximo 60 caracteres.")}
+      ],
+      %{},
+      &put_group_error/2
+    )
+  end
+
+  defp put_group_error({key, :error, message}, errors), do: Map.put(errors, key, [message])
+  defp put_group_error({_key, {:ok, _value}, _message}, errors), do: errors
+
+  defp ok_value({:ok, value}), do: value
+  defp ok_value(:error), do: nil
+
+  defp parse_max_uses(value) do
+    with {max_uses, ""} <- Integer.parse(value),
+         true <- max_uses >= Convite.min_uses() and max_uses <= Convite.max_uses() do
+      {:ok, max_uses}
+    else
+      _other -> :error
+    end
+  end
+
+  defp parse_label(label) do
+    trimmed = String.trim(label)
+
+    if String.length(trimmed) <= Convite.max_label_length() do
+      {:ok, blank_to_nil(trimmed)}
+    else
+      :error
+    end
+  end
+
+  defp blank_to_nil(""), do: nil
+  defp blank_to_nil(label), do: label
+
+  defp invite_caption(nil), do: gettext("O convite vale por 7 dias.")
+
+  defp invite_caption(%{max_uses: max_uses}) do
+    gettext("Até %{max_uses} pessoas podem entrar com este link. Vale por 7 dias.",
+      max_uses: max_uses
+    )
+  end
+
+  defp reset_label(nil), do: gettext("Convidar outra pessoa")
+  defp reset_label(_created_group), do: gettext("Criar outro convite")
 
   defp return_label(return_to) do
     case URI.parse(return_to).path do
@@ -116,6 +263,10 @@ defmodule TainaWeb.InviteLive do
     <Layouts.page flash={@flash} title={@page_title} back={@return_to} back_label={return_label(@return_to)}>
       <div class="col gap-6">
         <%= if @invite_url do %>
+          <%= if @created_group do %>
+            <p :if={@created_group.label} class="type-label text-center">{@created_group.label}</p>
+          <% end %>
+
           <.qr_card
             svg={qr_svg(@invite_url)}
             link={@invite_url}
@@ -145,36 +296,96 @@ defmodule TainaWeb.InviteLive do
             {gettext("Compartilhar convite")}
           </.button>
           <button type="button" class="type-label text-brand text-center" phx-click="reset">
-            {gettext("Convidar outra pessoa")}
+            {reset_label(@created_group)}
           </button>
           <p class="type-caption text-muted text-center">
-            {gettext("O convite vale por 7 dias.")}
+            {invite_caption(@created_group)}
           </p>
         <% else %>
-          <form id="invite-form" phx-change="set_role" phx-submit="generate" class="col gap-5">
-            <div class="col gap-3">
-              <p class="type-overline text-muted">{gettext("PAPEL NO CONVITE")}</p>
-              <.radio_card
-                field={@form[:role]}
-                value="morador"
-                label={gettext("Morador")}
-                description={gettext("Vê a praça e ganha uma casa própria.")}
-              />
-              <.radio_card
-                field={@form[:role]}
-                value="zelador"
-                label={gettext("Zelador")}
-                description={gettext("Cuida da máquina: disco, backups e convites. Para abrir uma casa, pede como todo mundo.")}
-              />
-            </div>
+          <div class="segmented" role="group" aria-label={gettext("Tipo de convite")}>
+            <button
+              type="button"
+              id="invite-mode-individual"
+              phx-click="set_mode"
+              phx-value-mode="individual"
+              aria-pressed={to_string(@mode == "individual")}
+              class={["segmented__item", @mode == "individual" && "segmented__item--selected"]}
+            >
+              {gettext("Uma pessoa")}
+            </button>
+            <button
+              type="button"
+              id="invite-mode-group"
+              phx-click="set_mode"
+              phx-value-mode="group"
+              aria-pressed={to_string(@mode == "group")}
+              class={["segmented__item", @mode == "group" && "segmented__item--selected"]}
+            >
+              {gettext("Grupo")}
+            </button>
+          </div>
 
-            <.button type="submit" kind="primary" class="w-full" phx-disable-with={gettext("Gerando...")}>
-              {gettext("Criar convite")}
-            </.button>
-            <p class="type-caption text-muted">
-              {gettext("Você cria convites só quando quiser. Dá para cancelar depois.")}
-            </p>
-          </form>
+          <%= if @mode == "group" do %>
+            <form id="group-invite-form" phx-change="validate_group" phx-submit="generate_group" class="col gap-5">
+              <p class="type-body-sm text-secondary">
+                {gettext("Todo mundo entra como morador. Se precisar, dá para promover alguém a zelador depois em Moradores.")}
+              </p>
+
+              <.field
+                id="group_invite_max_uses"
+                name="group_invite[max_uses]"
+                label={gettext("Quantas pessoas podem entrar")}
+                value={@max_uses}
+                errors={Map.get(@errors, :max_uses, [])}
+                inputmode="numeric"
+                help={gettext("Entre 2 e 30 pessoas.")}
+                required
+              />
+
+              <.field
+                id="group_invite_label"
+                name="group_invite[label]"
+                label={gettext("Identificação do convite (opcional)")}
+                value={@label}
+                errors={Map.get(@errors, :label, [])}
+                placeholder={gettext("ex.: Grupo da família")}
+                maxlength={Convite.max_label_length()}
+                help={gettext("Só aparece para quem cuida da comunidade.")}
+              />
+
+              <.button type="submit" kind="primary" class="w-full" phx-disable-with={gettext("Gerando...")}>
+                {gettext("Criar convite coletivo")}
+              </.button>
+              <p class="type-caption text-muted">
+                {gettext("O link vale por 7 dias ou até atingir o limite. Dá para revogar depois.")}
+              </p>
+            </form>
+          <% else %>
+            <form id="invite-form" phx-change="set_role" phx-submit="generate" class="col gap-5">
+              <div class="col gap-3">
+                <p class="type-overline text-muted">{gettext("PAPEL NO CONVITE")}</p>
+                <.radio_card
+                  field={@form[:role]}
+                  value="morador"
+                  label={gettext("Morador")}
+                  description={gettext("Vê a praça e ganha uma casa própria.")}
+                />
+                <.radio_card
+                  field={@form[:role]}
+                  value="zelador"
+                  label={gettext("Zelador")}
+                  description={gettext("Cuida da máquina: disco, backups e convites. Para abrir uma casa, pede como todo mundo.")}
+                />
+              </div>
+
+              <.button type="submit" kind="primary" class="w-full" phx-disable-with={gettext("Gerando...")}>
+                {gettext("Criar convite")}
+              </.button>
+              <p class="type-caption text-muted">
+                {gettext("Você cria convites só quando quiser. Dá para cancelar depois.")}
+              </p>
+            </form>
+          <% end %>
         <% end %>
       </div>
     </Layouts.page>

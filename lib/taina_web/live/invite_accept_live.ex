@@ -164,7 +164,7 @@ defmodule TainaWeb.InviteAcceptLive do
         <h2 id="contact-help-title" class="type-h3 mb-3">{gettext("Fale com quem cuida")}</h2>
         <p class="type-body text-secondary mb-4">
           {gettext(
-            "Quem cuida da sua comunidade gera um convite novo para você. O convite vale sete dias e só pode ser usado uma vez."
+            "Quem cuida da sua comunidade gera um convite novo para você. O convite vale sete dias e deixa de funcionar quando expira, é revogado ou atinge o limite de entradas."
           )}
         </p>
         <.button kind="secondary" class="w-full" phx-click="close_contact">

@@ -173,4 +173,108 @@ defmodule TainaWeb.InviteFlowTest do
     assert html =~ "Voltar para entrar"
     refute html =~ "account[password]"
   end
+
+  test "modo grupo mostra o formulário coletivo com limite padrão", %{conn: conn, zelador: zelador} do
+    {:ok, lv, _html} = conn |> log_in(zelador) |> live(~p"/moradores/convidar")
+
+    assert has_element?(lv, "#invite-mode-individual", "Uma pessoa")
+    assert has_element?(lv, "#invite-mode-group", "Grupo")
+    refute has_element?(lv, "#group-invite-form")
+
+    lv |> element("#invite-mode-group") |> render_click()
+
+    assert has_element?(lv, "#group-invite-form")
+    assert has_element?(lv, ~S(#group-invite-form input#group_invite_max_uses[value="5"]))
+
+    assert render(lv) =~
+             "Todo mundo entra como morador. Se precisar, dá para promover alguém a zelador depois em Moradores."
+  end
+
+  test "limite fora da faixa mostra erro e não gera convite", %{conn: conn, zelador: zelador} do
+    {:ok, lv, _html} = conn |> log_in(zelador) |> live(~p"/moradores/convidar")
+
+    lv |> element("#invite-mode-group") |> render_click()
+
+    for max_uses <- ["1", "31"] do
+      change =
+        lv
+        |> element("#group-invite-form")
+        |> render_change(%{"group_invite" => %{"label" => "", "max_uses" => max_uses}})
+
+      assert change =~ "Escolha um número entre 2 e 30."
+
+      submit =
+        lv
+        |> element("#group-invite-form")
+        |> render_submit(%{"group_invite" => %{"label" => "", "max_uses" => max_uses}})
+
+      assert submit =~ "Escolha um número entre 2 e 30."
+      refute has_element?(lv, ".qr-card")
+    end
+  end
+
+  test "zelador cria convite coletivo com rótulo, limite e QR", %{conn: conn, zelador: zelador} do
+    {:ok, lv, _html} = conn |> log_in(zelador) |> live(~p"/moradores/convidar")
+
+    lv |> element("#invite-mode-group") |> render_click()
+
+    html =
+      lv
+      |> element("#group-invite-form")
+      |> render_submit(%{"group_invite" => %{"label" => "Grupo de teste", "max_uses" => "2"}})
+
+    assert html =~ "Grupo de teste"
+    assert html =~ "Até 2 pessoas podem entrar com este link. Vale por 7 dias."
+    assert html =~ "Convite coletivo criado. Compartilhe o link com o grupo."
+    assert html =~ "Criar outro convite"
+    assert has_element?(lv, ".qr-card")
+    assert has_element?(lv, "#share-invite")
+    assert html =~ "/convite/"
+  end
+
+  test "convite coletivo aceita duas contas e recusa a terceira", %{
+    conn: conn,
+    tekoa: tekoa,
+    zelador: zelador
+  } do
+    {:ok, %{token: token}} = Maraca.create_group_invite(zelador, tekoa, label: "Grupo de teste", max_uses: 2)
+
+    first =
+      post(conn, ~p"/convite/#{token}", %{
+        "account" => %{
+          "username" => "ana",
+          "display_name" => "Ana",
+          "password" => "frase-longa-segura"
+        }
+      })
+
+    assert redirected_to(first) == ~p"/"
+    assert get_session(first, :ava_id)
+
+    second =
+      post(conn, ~p"/convite/#{token}", %{
+        "account" => %{
+          "username" => "bia",
+          "display_name" => "Bia",
+          "password" => "frase-longa-segura"
+        }
+      })
+
+    assert redirected_to(second) == ~p"/"
+    assert get_session(second, :ava_id)
+
+    conn =
+      post(conn, ~p"/convite/#{token}", %{
+        "account" => %{
+          "username" => "caio",
+          "display_name" => "Caio",
+          "password" => "frase-longa-segura"
+        }
+      })
+
+    assert redirected_to(conn) == ~p"/login"
+    assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "expirou"
+
+    assert html_response(get(conn, ~p"/convite/#{token}"), 200) =~ "Este convite não é mais válido."
+  end
 end
