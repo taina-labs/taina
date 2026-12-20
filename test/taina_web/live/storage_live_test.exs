@@ -163,6 +163,21 @@ defmodule TainaWeb.StorageLiveTest do
     assert has_element?(lv, ".page-header__title", "Armazenamento")
   end
 
+  test "return_to interno volta para a Saúde", %{conn: conn, member: member} do
+    {:ok, lv, _html} =
+      conn |> log_in(member) |> live("/armazenamento?return_to=%2Fsaude")
+
+    assert has_element?(lv, ~S(.page-header__back[href="/saude"]))
+  end
+
+  test "return_to externo volta para o hub", %{conn: conn, member: member} do
+    {:ok, lv, _html} =
+      conn |> log_in(member) |> live("/armazenamento?return_to=https%3A%2F%2Fevil.example")
+
+    assert has_element?(lv, ~S(.page-header__back[href="/"]))
+    refute render(lv) =~ "evil.example"
+  end
+
   defp sem_limite(tekoa) do
     # A cota nil = disco inteiro (spec 11.3): a escrita direta pula o contexto
     # de Tekoa (`skip_tekoa_id: true`), como no bootstrap.

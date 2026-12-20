@@ -21,6 +21,7 @@ defmodule TainaWeb.StorageLive do
   alias Taina.Maraca
   alias Taina.Ybira
   alias TainaWeb.Disk
+  alias TainaWeb.InternalPath
   alias TainaWeb.Layouts
   alias TainaWeb.Quota
 
@@ -28,11 +29,17 @@ defmodule TainaWeb.StorageLive do
   def mount(_params, _session, socket) do
     {:ok,
      socket
+     |> assign(:back_path, ~p"/")
      |> assign(:page_title, gettext("Armazenamento"))
      |> assign(:quota_choice, nil)
      |> assign(:show_quota_sheet, false)
      |> assign(:zelador?, Maraca.zelador?(socket.assigns.current_scope.ava))
      |> load_stats()}
+  end
+
+  @impl true
+  def handle_params(params, _uri, socket) do
+    {:noreply, assign(socket, :back_path, InternalPath.return_to(params["return_to"], ~p"/"))}
   end
 
   @impl true
@@ -199,7 +206,7 @@ defmodule TainaWeb.StorageLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.page flash={@flash} title={@page_title} back={~p"/"}>
+    <Layouts.page flash={@flash} title={@page_title} back={@back_path}>
       <.storage_body
         load_error={@load_error}
         stats={@stats}

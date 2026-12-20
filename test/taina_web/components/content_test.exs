@@ -443,6 +443,20 @@ defmodule TainaWeb.UI.ContentTest do
     refute html =~ "storage-card--warning"
   end
 
+  test "storage_card compact sem cota: usados e livres do disco" do
+    stats = %{
+      used_bytes: 82_000_000_000,
+      quota_bytes: nil,
+      disk_free_bytes: 200_000_000_000
+    }
+
+    html = storage_card_html(stats: stats, detail: "compact")
+
+    assert html =~ "storage-card__meta"
+    assert html =~ "76 GB usados, 186 GB livres"
+    refute html =~ "progress__fill"
+  end
+
   # ---------- StatusLine (Wave 1b) ----------
 
   @status_line_icons %{
@@ -454,12 +468,12 @@ defmodule TainaWeb.UI.ContentTest do
 
   defp status_line_component(assigns) do
     ~H"""
-    <.status_line state={@state} title={@title} detail={@detail} />
+    <.status_line state={@state} title={@title} detail={@detail} navigate={@navigate} />
     """
   end
 
   defp status_line_html(opts) do
-    assigns = Enum.into(opts, %{state: nil, title: "Backup em dia", detail: nil})
+    assigns = Enum.into(opts, %{state: nil, title: "Backup em dia", detail: nil, navigate: nil})
     render_component(&status_line_component/1, assigns)
   end
 
@@ -484,6 +498,15 @@ defmodule TainaWeb.UI.ContentTest do
 
     assert html =~ "status-line__detail"
     assert html =~ "96% em uso"
+  end
+
+  test "status_line navigate: linha clicável com seta à direita" do
+    html = status_line_html(state: "ok", navigate: "/armazenamento?return_to=/saude")
+
+    assert html =~ "<a"
+    assert html =~ "status-line--link"
+    assert html =~ ~S(href="/armazenamento?return_to=/saude")
+    assert html =~ "status-line__chevron"
   end
 
   # ---------- CareLine (Wave 1b) ----------

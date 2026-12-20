@@ -399,8 +399,9 @@ defmodule TainaWeb.UI.Content do
   attr :state, :string, required: true, values: ~W(ok attention problem unknown)
   attr :title, :string, required: true
   attr :detail, :string, default: nil, doc: "Detail: with (razão textual do estado); nil = Detail: none"
+  attr :navigate, :string, default: nil, doc: "quando informado, torna a linha clicavel com seta a direita"
 
-  def status_line(assigns) do
+  def status_line(%{navigate: nil} = assigns) do
     assigns = assign(assigns, :icon_name, status_line_icon(assigns.state))
 
     ~H"""
@@ -411,6 +412,21 @@ defmodule TainaWeb.UI.Content do
         <p :if={@detail} class="status-line__detail">{@detail}</p>
       </div>
     </div>
+    """
+  end
+
+  def status_line(assigns) do
+    assigns = assign(assigns, :icon_name, status_line_icon(assigns.state))
+
+    ~H"""
+    <.link navigate={@navigate} class={["status-line", "status-line--#{@state}", "status-line--link"]}>
+      <.icon name={@icon_name} size={20} />
+      <div class="status-line__body">
+        <p class="status-line__title">{@title}</p>
+        <p :if={@detail} class="status-line__detail">{@detail}</p>
+      </div>
+      <.icon name="chevron-right" size={20} class="status-line__chevron" />
+    </.link>
     """
   end
 
@@ -566,11 +582,27 @@ defmodule TainaWeb.UI.Content do
   # Sem cota: mostrar a folga física, quando conhecida; sem esse número, a
   # linha do disco inteiro fica sozinha em vez de inventar folga.
   defp storage_lines(%{stats: %{disk_free_bytes: free}} = assigns) when is_integer(free) and free >= 0 do
-    assigns = assign(assigns, :free, format_bytes(free))
+    used_text =
+      case Map.get(assigns.stats, :used_bytes) do
+        used when is_integer(used) and used >= 0 -> format_bytes(used)
+        _other -> nil
+      end
+
+    assigns =
+      assigns
+      |> assign(:free, format_bytes(free))
+      |> assign(:used_text, used_text)
 
     ~H"""
     <p :if={@detail == "full"} class="storage-card__free">
       {gettext("%{free} livres", free: @free)}
+    </p>
+    <p :if={@detail == "compact"} class="storage-card__meta">
+      <%= if @used_text do %>
+        {gettext("%{used} usados, %{free} livres", used: @used_text, free: @free)}
+      <% else %>
+        {gettext("%{free} livres no disco", free: @free)}
+      <% end %>
     </p>
     <p :if={@attention} class="storage-card__hint">{storage_hint(@detail)}</p>
     """

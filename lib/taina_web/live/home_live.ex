@@ -7,10 +7,10 @@ defmodule TainaWeb.HomeLive do
   cc1037dc-e8ab-80cc-8008-d5e108b0f775.
 
   Ordem do board: cabeçalho (saudação, nome da comunidade, avatar), CareLine
-  quando há pedido esperando, Serviços, Da comunidade (Mural, Saúde,
-  Moradores), Espaço da comunidade e Recentes. Sem barra de navegação global:
-  o hub é a única porta (spec 1.5). A lista de Recentes é viva e para em
-  quatro itens (nota do board).
+  quando há pedido esperando, Serviços, Recentes, Da comunidade (Mural, Saúde,
+  Moradores) e Espaço da comunidade (card compacto fixo no final). Sem barra
+  de navegação global: o hub é a única porta (spec 1.5). A lista de Recentes é
+  viva e para em quatro itens (nota do board).
 
   Cada bloco que depende da nuvem carrega e degrada sozinho (`load_hub/1`):
   quando algum falha, o cartão de erro no topo explica e as seções afetadas
@@ -227,9 +227,19 @@ defmodule TainaWeb.HomeLive do
       mark: file_mark(file.mime),
       title: file.nome,
       meta: recent_meta(file),
-      path: ~p"/documentos/#{file.rkey}"
+      path: recent_path(file)
     }
   end
+
+  defp recent_path(%{mime: mime, rkey: rkey}) when is_binary(mime) do
+    if String.starts_with?(mime, "image/") or String.starts_with?(mime, "video/") do
+      ~p"/galeria/#{rkey}"
+    else
+      ~p"/documentos/#{rkey}"
+    end
+  end
+
+  defp recent_path(%{rkey: rkey}), do: ~p"/documentos/#{rkey}"
 
   defp request_what("ypy.folder.v0"), do: gettext("uma pasta")
   defp request_what(_tipo), do: gettext("um arquivo")
@@ -335,6 +345,32 @@ defmodule TainaWeb.HomeLive do
       </section>
 
       <section class="col gap-3">
+        <h2 class="type-overline text-muted">{gettext("Recentes")}</h2>
+        <ul :if={@recent_rows not in [nil, []]} class="list">
+          <.list_row
+            :for={row <- @recent_rows}
+            kind="file"
+            trailing="chevron"
+            title={row.title}
+            meta={row.meta}
+            navigate={row.path}
+          >
+            <:leading>
+              <.service_square mark={row.mark} />
+            </:leading>
+          </.list_row>
+        </ul>
+        <.empty_state
+          :if={@recent_rows == []}
+          icon="folder"
+          title={gettext("Nada recente")}
+          body={gettext("O que chegar de novo aparece aqui.")}
+          tag="h3"
+        />
+        <.skeleton :if={is_nil(@recent_rows)} kind="list_row" count={2} />
+      </section>
+
+      <section class="col gap-3">
         <h2 class="type-overline text-muted">{gettext("Da comunidade")}</h2>
         <ul :if={@community_rows != nil} class="list">
           <.list_row
@@ -360,32 +396,6 @@ defmodule TainaWeb.HomeLive do
         navigate={~p"/armazenamento"}
       />
       <.skeleton :if={is_nil(@storage_stats)} kind="card" count={1} />
-
-      <section class="col gap-3">
-        <h2 class="type-overline text-muted">{gettext("Recentes")}</h2>
-        <ul :if={@recent_rows not in [nil, []]} class="list">
-          <.list_row
-            :for={row <- @recent_rows}
-            kind="file"
-            trailing="chevron"
-            title={row.title}
-            meta={row.meta}
-            navigate={row.path}
-          >
-            <:leading>
-              <.service_square mark={row.mark} />
-            </:leading>
-          </.list_row>
-        </ul>
-        <.empty_state
-          :if={@recent_rows == []}
-          icon="folder"
-          title={gettext("Nada recente")}
-          body={gettext("O que chegar de novo aparece aqui.")}
-          tag="h3"
-        />
-        <.skeleton :if={is_nil(@recent_rows)} kind="list_row" count={2} />
-      </section>
     </div>
     """
   end

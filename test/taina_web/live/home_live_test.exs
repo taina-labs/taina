@@ -65,6 +65,37 @@ defmodule TainaWeb.HomeLiveTest do
     assert has_element?(lv, ~s(a[href="/documentos/#{file.rkey}"]))
   end
 
+  test "ordem do hub: Serviços, Recentes, Da comunidade e Espaço da comunidade", %{conn: conn} do
+    tekoa = tekoa_fixture()
+    ana = active_ava_fixture(tekoa, %{display_name: "Ana"})
+
+    {:ok, _lv, html} = conn |> log_in(ana) |> live(~p"/")
+
+    assert {services, _} = :binary.match(html, ~S(>Serviços</h2>))
+    assert {recent, _} = :binary.match(html, ~S(>Recentes</h2>))
+    assert {community, _} = :binary.match(html, ~S(>Da comunidade</h2>))
+    assert {storage, _} = :binary.match(html, "Espaço da comunidade")
+
+    assert services < recent
+    assert recent < community
+    assert community < storage
+  end
+
+  test "recentes: foto abre na galeria e documento abre em documentos", %{conn: conn} do
+    tekoa = tekoa_fixture()
+    ana = active_ava_fixture(tekoa, %{display_name: "Ana"})
+    scope = Scope.new(ana, tekoa)
+
+    {:ok, photo} = Ybira.upload(scope, tmp_image_fixture(filename: "foto.jpg"))
+    {:ok, document} = Ybira.upload(scope, tmp_upload_fixture("oi", "ata.txt"))
+
+    {:ok, lv, _html} = conn |> log_in(ana) |> live(~p"/")
+
+    assert photo.mime == "image/jpeg"
+    assert has_element?(lv, ~s(a[href="/galeria/#{photo.rkey}"]))
+    assert has_element?(lv, ~s(a[href="/documentos/#{document.rkey}"]))
+  end
+
   test "com pedido: CareLine no topo do hub, apontando para os pedidos", %{conn: conn} do
     tekoa = tekoa_fixture()
     ana = active_ava_fixture(tekoa, %{display_name: "Ana"})
