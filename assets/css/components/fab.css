@@ -24,6 +24,19 @@
   font-weight: var(--font-weight-semibold);
 }
 
+/* Variante discreta (hub): o botão de envio convive com o conteudo sem
+   disputar a atencao da acao principal. */
+.fab--subtle {
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  border: var(--border-hairline) solid var(--border-default);
+  box-shadow: var(--elevation-soft);
+}
+
+.fab--subtle:hover {
+  background: var(--surface-high);
+}
+
 /* Penpot State: uploading */
 .fab--uploading {
   opacity: var(--opacity-disabled);
@@ -49,6 +62,11 @@ body.keyboard-open .fab {
   .fab {
     display: none;
   }
+}
+
+/* No hub nao ha barra de abas mobile; o FAB flutua acima da safe-area. */
+.shell--hub .fab {
+  bottom: calc(var(--space-4) + var(--safe-bottom));
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -109,6 +109,25 @@ defmodule TainaWeb.HomeLiveTest do
     assert Enum.count_until(Regex.scan(~r/list-row--file/, html), 5) == 4
   end
 
+  test "envio rapido: FAB mobile e botao discreto no desktop", %{conn: conn} do
+    tekoa = tekoa_fixture()
+    ana = active_ava_fixture(tekoa, %{display_name: "Ana"})
+
+    {:ok, lv, _html} = conn |> log_in(ana) |> live(~p"/")
+
+    assert has_element?(
+             lv,
+             ~S(#hub-upload-fab.fab.fab--subtle[href="/documentos/enviar?return_to=%2F"]),
+             "Enviar"
+           )
+
+    assert has_element?(
+             lv,
+             ~S(#hub-upload-button.hide-mobile[href="/documentos/enviar?return_to=%2F"]),
+             "Enviar"
+           )
+  end
+
   test "degradado: cartão de erro no topo e seções viram esqueleto", %{conn: _conn} do
     tekoa = tekoa_fixture(%{name: "Quilombo do Café"})
     ana = active_ava_fixture(tekoa, %{display_name: "Ana"})

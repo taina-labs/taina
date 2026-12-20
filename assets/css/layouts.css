@@ -153,6 +153,10 @@
   .shell--service .shell__content {
     padding-bottom: calc(var(--nav-mobile-height) + var(--space-6));
   }
+
+  .shell--hub .shell__content {
+    padding-bottom: calc(var(--size-control-lg) + var(--space-8) + var(--safe-bottom));
+  }
 }
 
 /* auth: fundo sólido, sem céu noturno, sem estrelas, sem brilho (6.5). */

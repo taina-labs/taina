@@ -219,6 +219,15 @@ defmodule TainaWeb.HomeLive do
   def render(assigns) do
     ~H"""
     <Layouts.hub flash={@flash}>
+      <:fab>
+        <.fab
+          id="hub-upload-fab"
+          kind="subtle"
+          icon="upload"
+          label={gettext("Enviar")}
+          navigate={~p"/documentos/enviar?#{[return_to: "/"]}"}
+        />
+      </:fab>
       <.hub_body hub={@hub} scope={@current_scope} />
     </Layouts.hub>
     """
@@ -262,7 +271,19 @@ defmodule TainaWeb.HomeLive do
       />
 
       <section class="col gap-3">
-        <h2 class="type-overline text-muted">{gettext("Serviços")}</h2>
+        <div class="row between gap-3">
+          <h2 class="type-overline text-muted">{gettext("Serviços")}</h2>
+          <.button
+            id="hub-upload-button"
+            kind="secondary"
+            size="sm"
+            icon="upload"
+            class="hide-mobile"
+            navigate={~p"/documentos/enviar?#{[return_to: "/"]}"}
+          >
+            {gettext("Enviar")}
+          </.button>
+        </div>
         <div class="row gap-3">
           <div class="flex-1">
             <.service_card

@@ -94,6 +94,7 @@ defmodule TainaWeb.UI.Actions do
   attr :icon, :string, default: "plus"
   attr :navigate, :string, default: nil
   attr :uploading, :boolean, default: false, doc: "Penpot State: uploading"
+  attr :kind, :string, default: "primary", values: ~W(primary subtle)
   attr :rest, :global, include: ~W(id)
 
   def fab(assigns) do
@@ -101,7 +102,7 @@ defmodule TainaWeb.UI.Actions do
     <.link
       :if={@navigate}
       navigate={@navigate}
-      class={["fab", @uploading && "fab--uploading"]}
+      class={fab_classes(@kind, @uploading)}
       aria-busy={@uploading && "true" || nil}
       {@rest}
     >
@@ -111,7 +112,7 @@ defmodule TainaWeb.UI.Actions do
     <button
       :if={!@navigate}
       type="button"
-      class={["fab", @uploading && "fab--uploading"]}
+      class={fab_classes(@kind, @uploading)}
       disabled={@uploading || nil}
       aria-busy={@uploading && "true" || nil}
       {@rest}
@@ -121,6 +122,11 @@ defmodule TainaWeb.UI.Actions do
     </button>
     """
   end
+
+  defp fab_classes("subtle", true), do: "fab fab--subtle fab--uploading"
+  defp fab_classes("subtle", false), do: "fab fab--subtle"
+  defp fab_classes("primary", true), do: "fab fab--uploading"
+  defp fab_classes("primary", false), do: "fab"
 
   @doc """
   Botão só-ícone (cabeçalhos, kebab, ações de linha) com rótulo acessível.

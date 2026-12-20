@@ -105,6 +105,7 @@ defmodule TainaWeb.Layouts do
       </Layouts.hub>
   """
   attr :flash, :map, required: true
+  slot :fab, doc: "FAB mobile opcional; o CSS o esconde no desktop"
   slot :inner_block, required: true
 
   def hub(assigns) do
@@ -113,6 +114,7 @@ defmodule TainaWeb.Layouts do
     <a class="skip-link" href="#main-content">{gettext("Pular para o conteúdo")}</a>
     <main class="shell shell--hub" id="main-content">
       <div class="shell__content">{render_slot(@inner_block)}</div>
+      {render_slot(@fab)}
     </main>
     """
   end
