@@ -43,6 +43,26 @@ As instruções de arquitetura e contribuição técnica estão em `AGENTS.md` e
 - [Deploy deste repositório](deploy/README.md)
 - [Segurança e privacidade](SECURITY.md)
 
+## Patrocinadores
+
+### Patrocinadores Bronze
+
+<p align="center">
+  <a href="https://www.coderabbit.ai/?utm_source=oss&utm_medium=github&utm_campaign=zoedsoupe">
+    <img src="https://avatars.githubusercontent.com/u/132028505?s=200&v=4" alt="CodeRabbit" width="80" height="80" />
+    <br />
+    <sub><b>CodeRabbit</b></sub>
+  </a>
+</p>
+
+### Apoiadores
+
+<p align="center">
+  <a href="https://github.com/sponsors/zoedsoupe">
+    <img src="https://raw.githubusercontent.com/zoedsoupe/zoedsoupe/master/sponsorkit/sponsors.community.svg" alt="Apoiadores" />
+  </a>
+</p>
+
 ## Licença
 
 [GNU Affero General Public License v3.0](LICENSE).
