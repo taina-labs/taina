@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.3](https://github.com/taina-labs/taina/compare/v0.16.2...v0.16.3) (2026-12-21)
+
+
+### Documentation
+
+* **sponsors:** add GitHub Sponsors section and perks ([321dd01](https://github.com/taina-labs/taina/commit/321dd01ac9cb6d413555a2c18a16c688dae35e67))
+
 ## [0.16.2](https://github.com/taina-labs/taina/compare/v0.16.1...v0.16.2) (2026-12-20)
 
 
